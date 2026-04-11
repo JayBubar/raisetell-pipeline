@@ -338,10 +338,10 @@ function AddModal({onClose,onAdd}) {
             </>
           ) : (
             <div style={{display:"flex",flexDirection:"column",gap:12}}>
-              {[["org","Organization *"],["contact","Primary Contact *"],["email","Email"]].map(([k,lbl])=>(
+              {[["org","Organization *"],["contact","Primary Contact *"],["email","Email Address *"]].map(([k,lbl])=>(
                 <div key={k}>
                   <label style={{fontSize:12,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>{lbl}</label>
-                  <input value={form[k]} onChange={e=>set(k,e.target.value)} style={{width:"100%",padding:"8px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13}} />
+                  <input value={form[k]} onChange={e=>set(k,e.target.value)} placeholder={k==="email"?"used for HubSpot task linking":k==="org"?"Nonprofit or organization name":""} style={{width:"100%",padding:"8px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13}} />
                 </div>
               ))}
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
@@ -485,7 +485,7 @@ function Panel({prospect,templates,onClose,onUpdate}) {
   );
 }
 
-function KanbanCard({prospect,onClick}) {
+function KanbanCard({prospect,onClick,onTask}) {
   return (
     <div onClick={onClick} style={{background:"#fff",borderRadius:10,border:"1px solid var(--border)",padding:"12px 14px",cursor:"pointer",transition:"box-shadow 0.15s,transform 0.1s",marginBottom:8}}
       onMouseEnter={e=>{e.currentTarget.style.boxShadow="var(--shadow-md)";e.currentTarget.style.transform="translateY(-1px)";}}
@@ -500,11 +500,15 @@ function KanbanCard({prospect,onClick}) {
         <DaysBadge date={prospect.stageDate} />
         {prospect.trialEnd && <TrialCountdown endDate={prospect.trialEnd} />}
       </div>
+      <div style={{marginTop:8,display:"flex",gap:6}}>
+        <button onClick={e=>{e.stopPropagation();onTask(prospect);}} style={{flex:1,padding:"5px 0",borderRadius:6,border:"1px solid var(--teal)",background:"transparent",color:"var(--teal-dim)",fontSize:11,fontWeight:500}}>+ Task</button>
+        <button onClick={e=>{e.stopPropagation();onClick();}} style={{flex:1,padding:"5px 0",borderRadius:6,border:"1px solid var(--border)",background:"transparent",color:"var(--text-secondary)",fontSize:11}}>View</button>
+      </div>
     </div>
   );
 }
 
-function KanbanView({prospects,onSelect,filterRep,filterType}) {
+function KanbanView({prospects,onSelect,onTask,filterRep,filterType}) {
   const f = prospects.filter(p=>(filterRep==="all"||p.rep===filterRep)&&(filterType==="all"||p.prospectType===filterType));
   return (
     <div style={{display:"flex",gap:12,overflowX:"auto",paddingBottom:16,alignItems:"flex-start"}}>
@@ -517,7 +521,7 @@ function KanbanView({prospects,onSelect,filterRep,filterType}) {
               <div style={{fontSize:11,fontWeight:600,color:"var(--text-secondary)",lineHeight:1.2,flex:1}}>{stage.label}</div>
               <div style={{fontSize:11,fontFamily:"var(--mono)",color:"var(--text-muted)",background:"var(--border)",padding:"1px 7px",borderRadius:20}}>{cards.length}</div>
             </div>
-            <div style={{minHeight:40}}>{cards.map(p=><KanbanCard key={p.id} prospect={p} onClick={()=>onSelect(p)} />)}</div>
+            <div style={{minHeight:40}}>{cards.map(p=><KanbanCard key={p.id} prospect={p} onClick={()=>onSelect(p)} onTask={onTask} />)}</div>
           </div>
         );
       })}
@@ -531,7 +535,7 @@ function KanbanView({prospects,onSelect,filterRep,filterType}) {
               <div style={{fontSize:11,fontWeight:600,color:"var(--text-secondary)"}}>{stage.label}</div>
               <div style={{fontSize:11,fontFamily:"var(--mono)",color:"var(--text-muted)",background:"var(--border)",padding:"1px 7px",borderRadius:20}}>{cards.length}</div>
             </div>
-            {cards.map(p=><KanbanCard key={p.id} prospect={p} onClick={()=>onSelect(p)} />)}
+            {cards.map(p=><KanbanCard key={p.id} prospect={p} onClick={()=>onSelect(p)} onTask={onTask} />)}
           </div>
         );
       })}
@@ -754,6 +758,7 @@ function App() {
   const [templates,setTemplates]   = useState(DEFAULT_TEMPLATES);
   const [loading,setLoading]       = useState(true);
   const [selected,setSelected]     = useState(null);
+  const [taskTarget,setTaskTarget] = useState(null);
   const [showAdd,setShowAdd]       = useState(false);
   const [view,setView]             = useState("kanban");
   const [tab,setTab]               = useState("pipeline");
@@ -840,7 +845,7 @@ function App() {
           <>
             <StatsBar prospects={prospects} />
             {view==="kanban"
-              ? <KanbanView prospects={prospects} onSelect={setSelected} filterRep={filterRep} filterType={filterType} />
+              ? <KanbanView prospects={prospects} onSelect={setSelected} onTask={setTaskTarget} filterRep={filterRep} filterType={filterType} />
               : <ListView prospects={prospects} onSelect={setSelected} filterRep={filterRep} filterType={filterType} />
             }
           </>
@@ -865,6 +870,7 @@ function App() {
           </div>
         )}
       </main>
+      {taskTarget && <TaskModal prospect={taskTarget} templates={templates} onClose={()=>setTaskTarget(null)} onDone={msg=>{setTaskTarget(null);}} />}
       {showAdd && <AddModal onClose={()=>setShowAdd(false)} onAdd={addProspect} />}
       {selected && <Panel prospect={selected} templates={templates} onClose={()=>setSelected(null)} onUpdate={updateProspect} />}
     </div>
