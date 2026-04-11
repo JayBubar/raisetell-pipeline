@@ -4,6 +4,11 @@
   functions = "netlify/functions"
 
 [[redirects]]
+  from = "/api/env"
+  to = "/.netlify/functions/env"
+  status = 200
+
+[[redirects]]
   from = "/api/hubspot/*"
   to = "/.netlify/functions/hubspot/:splat"
   status = 200
