@@ -122,17 +122,13 @@ exports.handler = async (event) => {
         contactId = data.results?.[0]?.id || null;
       }
 
-      // 2. Look up HubSpot owner by rep first name
-      let ownerId = null;
-      if (assignedRep) {
-        const res = await fetch(`${HS}/crm/v3/owners/?limit=100`, { headers: hs });
-        const data = await res.json();
-        const owner = (data.results || []).find(o =>
-          (o.firstName || "").toLowerCase() === assignedRep.toLowerCase() ||
-          `${o.firstName} ${o.lastName}`.toLowerCase().includes(assignedRep.toLowerCase())
-        );
-        if (owner) ownerId = owner.id;
-      }
+      // 2. Map rep name to HubSpot owner ID (hardcoded for reliability)
+      const OWNER_MAP = {
+        "Jay":  "42201307",   // Jay Bubar
+        "Joel": "37070753",   // Joel Weinbach
+        "Kurt": "37167281",   // Kurt Haas
+      };
+      const ownerId = assignedRep ? (OWNER_MAP[assignedRep] || null) : null;
 
       // 3. Build due date timestamp (default: tomorrow 9am)
       const dueDateMs = dueDate
