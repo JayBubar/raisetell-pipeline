@@ -373,3 +373,29 @@ order by rep;
 --     and replace the in-memory SEED_PROSPECTS array with
 --     live Supabase queries.
 -- ============================================================
+
+
+-- ============================================================
+--  PLAYBOOK COLUMNS — add to pipeline_stages table
+--  Run this in Supabase SQL Editor if you already ran
+--  the original schema.sql
+-- ============================================================
+
+alter table pipeline_stages
+  add column if not exists countdown_days  integer not null default 0,
+  add column if not exists task_title      text    not null default '',
+  add column if not exists task_type       text    not null default 'CALL',
+  add column if not exists template_id     text,
+  add column if not exists resource_label  text    not null default '',
+  add column if not exists resource_url    text    not null default '';
+
+-- Seed default playbooks
+update pipeline_stages set countdown_days=2,  task_title='Send initial outreach to {{org_name}}',    task_type='EMAIL', template_id='t1' where id=1;
+update pipeline_stages set countdown_days=5,  task_title='Follow up with {{org_name}} — no response', task_type='EMAIL', template_id='t4' where id=2;
+update pipeline_stages set countdown_days=4,  task_title='Follow up on offer — {{org_name}}',         task_type='CALL',  template_id='t4' where id=3;
+update pipeline_stages set countdown_days=1,  task_title='Confirm extract call with {{org_name}}',    task_type='CALL',  resource_label='Extract Call Prep' where id=4;
+update pipeline_stages set countdown_days=2,  task_title='Request data extract from {{org_name}}',    task_type='EMAIL', template_id='t4', resource_label='Data Extract Cheat Sheet' where id=5;
+update pipeline_stages set countdown_days=3,  task_title='Deliver analysis to {{org_name}}',          task_type='EMAIL', template_id='t5' where id=6;
+update pipeline_stages set countdown_days=4,  task_title='Follow up on analysis — {{org_name}}',      task_type='CALL',  template_id='t5' where id=7;
+update pipeline_stages set countdown_days=5,  task_title='Push toward trial decision — {{org_name}}', task_type='CALL'  where id=8;
+update pipeline_stages set countdown_days=7,  task_title='Trial check-in — {{org_name}}',             task_type='CALL',  template_id='t6', resource_label='Trial Tips Guide' where id=9;

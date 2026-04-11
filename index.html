@@ -51,6 +51,20 @@ const PTYPES = [
   {id:"trial",label:"Trial",bg:"#e6f5ef",color:"#0F6E56"},
   {id:"non-trial",label:"Non-Trial",bg:"#e6f1fb",color:"#185FA5"},
 ];
+
+const DEFAULT_PLAYBOOKS = [
+  {stageId:1,  countdownDays:2,  taskTitle:"Send initial outreach to {{org_name}}",     taskType:"EMAIL", templateId:"t1", resource:"", resourceUrl:""},
+  {stageId:2,  countdownDays:5,  taskTitle:"Follow up with {{org_name}} — no response",  taskType:"EMAIL", templateId:"t4", resource:"", resourceUrl:""},
+  {stageId:3,  countdownDays:4,  taskTitle:"Follow up on offer — {{org_name}}",          taskType:"CALL",  templateId:"t4", resource:"", resourceUrl:""},
+  {stageId:4,  countdownDays:1,  taskTitle:"Confirm extract call with {{org_name}}",     taskType:"CALL",  templateId:"",   resource:"Extract Call Prep", resourceUrl:""},
+  {stageId:5,  countdownDays:2,  taskTitle:"Request data extract from {{org_name}}",     taskType:"EMAIL", templateId:"t4", resource:"Data Extract Cheat Sheet", resourceUrl:""},
+  {stageId:6,  countdownDays:3,  taskTitle:"Deliver analysis to {{org_name}}",           taskType:"EMAIL", templateId:"t5", resource:"", resourceUrl:""},
+  {stageId:7,  countdownDays:4,  taskTitle:"Follow up on analysis — {{org_name}}",       taskType:"CALL",  templateId:"t5", resource:"", resourceUrl:""},
+  {stageId:8,  countdownDays:5,  taskTitle:"Push toward trial decision — {{org_name}}",  taskType:"CALL",  templateId:"",   resource:"", resourceUrl:""},
+  {stageId:9,  countdownDays:7,  taskTitle:"Trial check-in — {{org_name}}",              taskType:"CALL",  templateId:"t6", resource:"Trial Tips Guide", resourceUrl:""},
+  {stageId:10, countdownDays:0,  taskTitle:"",                                           taskType:"",      templateId:"",   resource:"", resourceUrl:""},
+  {stageId:11, countdownDays:0,  taskTitle:"",                                           taskType:"",      templateId:"",   resource:"", resourceUrl:""},
+];
 const DEFAULT_TEMPLATES = [
   {id:"t1",name:"Initial Outreach — Declining",subject:"{{org_name}}: your donors may be quietly leaving",body:"Hi {{first_name}},\n\nI noticed {{org_name}} is navigating some headwinds in donor retention. The challenge is real — and most development teams don't see it clearly until it's already cost them.\n\nRaiseTell works exclusively from your existing Raiser's Edge NXT data to surface exactly which donors are at risk, who's primed to upgrade, and where your recapture opportunities are hiding.\n\nNo IT. No data exports. No canned demo.\n\nI'd like to offer a 20-minute call with one of our subject matter experts. We'll walk you through how to securely extract a blinded version of your giving history.\n\nWould this week or next work?\n\n{{rep_name}}\nRaiseTell"},
   {id:"t2",name:"Initial Outreach — Stable",subject:"{{org_name}}: you're steady — here's how to grow",body:"Hi {{first_name}},\n\nStable is good. But there are almost always upgrade opportunities, recapture wins, and major gift prospects sitting dormant in your own data.\n\nRaiseTell surfaces all of it. 160+ pre-built analytics. No IT, no enrichment.\n\n20 minutes with one of our SMEs. Interested?\n\n{{rep_name}}\nRaiseTell"},
@@ -145,6 +159,31 @@ async function dbLoadTemplates() {
   const {data} = await sb.from("email_templates").select("*").order("sort_order",{ascending:true});
   return data||[];
 }
+async function dbLoadPlaybooks() {
+  if (!sb) return DEFAULT_PLAYBOOKS;
+  const {data} = await sb.from("pipeline_stages").select("*").order("id",{ascending:true});
+  if (!data||!data.length) return DEFAULT_PLAYBOOKS;
+  return data.map(row => ({
+    stageId:      row.id,
+    countdownDays:row.countdown_days||0,
+    taskTitle:    row.task_title||"",
+    taskType:     row.task_type||"CALL",
+    templateId:   row.template_id||"",
+    resource:     row.resource_label||"",
+    resourceUrl:  row.resource_url||"",
+  }));
+}
+async function dbSavePlaybook(pb) {
+  if (!sb) return;
+  await sb.from("pipeline_stages").update({
+    countdown_days: pb.countdownDays,
+    task_title:     pb.taskTitle,
+    task_type:      pb.taskType,
+    template_id:    pb.templateId,
+    resource_label: pb.resource,
+    resource_url:   pb.resourceUrl,
+  }).eq("id", pb.stageId);
+}
 async function dbSaveTpl(t) {
   if (!sb) return;
   if (t.id && !String(t.id).startsWith("new_")) {
@@ -206,11 +245,11 @@ function Avatar({name,size=28}) {
   return <div style={{width:size,height:size,borderRadius:"50%",background:bg,display:"flex",alignItems:"center",justifyContent:"center",fontSize:size*0.36,fontWeight:600,color:col,flexShrink:0}}>{ini}</div>;
 }
 
-function TaskModal({prospect,templates,onClose,onDone}) {
+function TaskModal({prospect,templates,onClose,onDone,defaultTemplateId}) {
   const [title,setTitle] = useState("Follow up with "+prospect.contact+" — "+prospect.org);
   const [due,setDue] = useState(today());
   const [rep,setRep] = useState(prospect.rep||"Jay");
-  const [tplId,setTplId] = useState("");
+  const [tplId,setTplId] = useState(defaultTemplateId||"");
   const [notes,setNotes] = useState("");
   const [busy,setBusy] = useState(false);
   const [ok,setOk] = useState(false);
@@ -369,12 +408,13 @@ function AddModal({onClose,onAdd}) {
   );
 }
 
-function Panel({prospect,templates,onClose,onUpdate}) {
+function Panel({prospect,templates,playbooks,onClose,onUpdate}) {
   const [note,setNote] = useState("");
   const [taskOpen,setTaskOpen] = useState(false);
   const [ts,setTs] = useState(prospect.trialStart||"");
   const [te,setTe] = useState(prospect.trialEnd||"");
   const stage = getStage(prospect.stage);
+  const playbook = (playbooks||[]).find(pb=>pb.stageId===prospect.stage);
 
   useEffect(()=>{
     if (!prospect.id) return;
@@ -405,7 +445,7 @@ function Panel({prospect,templates,onClose,onUpdate}) {
 
   return (
     <>
-      {taskOpen && <TaskModal prospect={prospect} templates={templates} onClose={()=>setTaskOpen(false)} onDone={taskDone} />}
+      {taskOpen && <TaskModal prospect={prospect} templates={templates} defaultTemplateId={playbook&&playbook.templateId} onClose={()=>setTaskOpen(false)} onDone={taskDone} />}
       <div style={{position:"fixed",inset:0,background:"rgba(13,31,45,0.45)",zIndex:900,display:"flex",justifyContent:"flex-end"}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
         <div style={{width:"100%",maxWidth:500,background:"#fff",height:"100%",overflowY:"auto",boxShadow:"-4px 0 30px rgba(13,31,45,0.15)",animation:"fadeIn 0.15s"}}>
           <div style={{background:"var(--navy)",padding:"20px 24px",position:"sticky",top:0,zIndex:10}}>
@@ -423,6 +463,33 @@ function Panel({prospect,templates,onClose,onUpdate}) {
             </div>
           </div>
           <div style={{padding:24}}>
+            {playbook && playbook.resource && (
+              <div style={{marginBottom:16,padding:"10px 14px",background:"#e6f5ef",borderRadius:9,border:"1px solid #9FE1CB",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
+                <div>
+                  <div style={{fontSize:10,fontWeight:600,color:"var(--teal-dim)",textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:2}}>Stage Resource</div>
+                  <div style={{fontSize:13,fontWeight:500,color:"var(--navy)"}}>{playbook.resource}</div>
+                </div>
+                {playbook.resourceUrl && <a href={playbook.resourceUrl} target="_blank" rel="noreferrer" style={{fontSize:12,color:"var(--teal-dim)",textDecoration:"none",fontWeight:500,whiteSpace:"nowrap"}}>Open &rarr;</a>}
+              </div>
+            )}
+            {playbook && playbook.countdownDays > 0 && (() => {
+              const d = daysAgo(prospect.stageDate);
+              const remaining = playbook.countdownDays - d;
+              const overdue = remaining < 0;
+              const due = remaining <= 0;
+              if (!due) return (
+                <div style={{marginBottom:16,padding:"8px 14px",background:"#f5f7fa",borderRadius:9,border:"1px solid var(--border)",fontSize:12,color:"var(--text-secondary)",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                  <span>Follow-up task due in <strong style={{color:"var(--navy)"}}>{remaining}d</strong></span>
+                  <span style={{fontSize:11,color:"var(--text-muted)"}}>countdown: {playbook.countdownDays}d</span>
+                </div>
+              );
+              return (
+                <div style={{marginBottom:16,padding:"8px 14px",background:overdue?"#fde8e5":"#fef8e7",borderRadius:9,border:"1px solid "+(overdue?"#f0c9c4":"#f5dfa0"),fontSize:12,color:overdue?"#993C1D":"#854F0B",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                  <span><strong>{overdue?"Task overdue!":"Task due today!"}</strong> {playbook.taskTitle.replace("{{org_name}}",prospect.org)}</span>
+                  <button onClick={()=>setTaskOpen(true)} style={{fontSize:11,padding:"3px 10px",borderRadius:6,border:"none",background:overdue?"#993C1D":"#854F0B",color:"#fff",fontWeight:500,cursor:"pointer"}}>Create Now</button>
+                </div>
+              );
+            })()}
             <div style={{marginBottom:20}}>
               <div style={{fontSize:11,fontWeight:500,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>Pipeline Stage</div>
               <div style={{display:"flex",alignItems:"center",gap:10}}>
@@ -485,7 +552,7 @@ function Panel({prospect,templates,onClose,onUpdate}) {
   );
 }
 
-function KanbanCard({prospect,onClick,onTask}) {
+function KanbanCard({prospect,onClick,onTask,playbook}) {
   return (
     <div onClick={onClick} style={{background:"#fff",borderRadius:10,border:"1px solid var(--border)",padding:"12px 14px",cursor:"pointer",transition:"box-shadow 0.15s,transform 0.1s",marginBottom:8}}
       onMouseEnter={e=>{e.currentTarget.style.boxShadow="var(--shadow-md)";e.currentTarget.style.transform="translateY(-1px)";}}
@@ -499,6 +566,14 @@ function KanbanCard({prospect,onClick,onTask}) {
       <div style={{marginTop:8,display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:4}}>
         <DaysBadge date={prospect.stageDate} />
         {prospect.trialEnd && <TrialCountdown endDate={prospect.trialEnd} />}
+        {playbook && playbook.countdownDays > 0 && (() => {
+          const d = daysAgo(prospect.stageDate);
+          const remaining = playbook.countdownDays - d;
+          if (remaining < 0) return <span style={{background:"#fde8e5",color:"#993C1D",fontSize:10,fontWeight:600,padding:"2px 7px",borderRadius:20,fontFamily:"var(--mono)"}}>Task overdue</span>;
+          if (remaining === 0) return <span style={{background:"#fef8e7",color:"#854F0B",fontSize:10,fontWeight:600,padding:"2px 7px",borderRadius:20,fontFamily:"var(--mono)"}}>Task due today</span>;
+          if (remaining === 1) return <span style={{background:"#fef8e7",color:"#854F0B",fontSize:10,fontWeight:600,padding:"2px 7px",borderRadius:20,fontFamily:"var(--mono)"}}>Task due tomorrow</span>;
+          return null;
+        })()}
       </div>
       <div style={{marginTop:8,display:"flex",gap:6}}>
         <button onClick={e=>{e.stopPropagation();onTask(prospect);}} style={{flex:1,padding:"5px 0",borderRadius:6,border:"1px solid var(--teal)",background:"transparent",color:"var(--teal-dim)",fontSize:11,fontWeight:500}}>+ Task</button>
@@ -508,7 +583,7 @@ function KanbanCard({prospect,onClick,onTask}) {
   );
 }
 
-function KanbanView({prospects,onSelect,onTask,filterRep,filterType}) {
+function KanbanView({prospects,onSelect,onTask,filterRep,filterType,playbooks}) {
   const f = prospects.filter(p=>(filterRep==="all"||p.rep===filterRep)&&(filterType==="all"||p.prospectType===filterType));
   return (
     <div style={{display:"flex",gap:12,overflowX:"auto",paddingBottom:16,alignItems:"flex-start"}}>
@@ -521,7 +596,7 @@ function KanbanView({prospects,onSelect,onTask,filterRep,filterType}) {
               <div style={{fontSize:11,fontWeight:600,color:"var(--text-secondary)",lineHeight:1.2,flex:1}}>{stage.label}</div>
               <div style={{fontSize:11,fontFamily:"var(--mono)",color:"var(--text-muted)",background:"var(--border)",padding:"1px 7px",borderRadius:20}}>{cards.length}</div>
             </div>
-            <div style={{minHeight:40}}>{cards.map(p=><KanbanCard key={p.id} prospect={p} onClick={()=>onSelect(p)} onTask={onTask} />)}</div>
+            <div style={{minHeight:40}}>{cards.map(p=><KanbanCard key={p.id} prospect={p} onClick={()=>onSelect(p)} onTask={onTask} playbook={playbooks.find(pb=>pb.stageId===p.stage)} />)}</div>
           </div>
         );
       })}
@@ -535,7 +610,7 @@ function KanbanView({prospects,onSelect,onTask,filterRep,filterType}) {
               <div style={{fontSize:11,fontWeight:600,color:"var(--text-secondary)"}}>{stage.label}</div>
               <div style={{fontSize:11,fontFamily:"var(--mono)",color:"var(--text-muted)",background:"var(--border)",padding:"1px 7px",borderRadius:20}}>{cards.length}</div>
             </div>
-            {cards.map(p=><KanbanCard key={p.id} prospect={p} onClick={()=>onSelect(p)} onTask={onTask} />)}
+            {cards.map(p=><KanbanCard key={p.id} prospect={p} onClick={()=>onSelect(p)} onTask={onTask} playbook={playbooks.find(pb=>pb.stageId===p.stage)} />)}
           </div>
         );
       })}
@@ -753,9 +828,146 @@ function TplTab({templates,setTemplates}) {
   );
 }
 
+
+function SettingsTab({playbooks,setPlaybooks,templates}) {
+  const [expanded,setExpanded] = useState(null);
+  const [editing,setEditing]   = useState(null);
+  const [saving,setSaving]     = useState(false);
+  const [saved,setSaved]       = useState(null);
+
+  function startEdit(pb) { setEditing({...pb}); setExpanded(pb.stageId); }
+
+  async function savePlaybook() {
+    setSaving(true);
+    await dbSavePlaybook(editing);
+    setPlaybooks(pbs=>pbs.map(pb=>pb.stageId===editing.stageId?editing:pb));
+    setSaved(editing.stageId);
+    setSaving(false);
+    setEditing(null);
+    setTimeout(()=>setSaved(null),2000);
+  }
+
+  const TASK_TYPES = ["CALL","EMAIL","TODO"];
+
+  return (
+    <div style={{maxWidth:720,margin:"0 auto"}}>
+      <h2 style={{fontSize:18,fontWeight:600,color:"var(--navy)",marginBottom:4}}>Settings</h2>
+      <p style={{fontSize:13,color:"var(--text-secondary)",marginBottom:20}}>Configure per-stage playbooks — countdown triggers, auto-tasks, resources, and suggested templates.</p>
+
+      <div style={{background:"#f0faf6",borderRadius:10,border:"1px solid #9FE1CB",padding:"12px 16px",fontSize:12,color:"#0F6E56",lineHeight:1.7,marginBottom:20}}>
+        <strong>Credentials</strong> are managed via Netlify Environment Variables — SUPABASE_URL, SUPABASE_KEY, HS_PORTAL_ID, HS_PRIVATE_APP_TOKEN. Nothing sensitive is in GitHub.
+      </div>
+
+      <div style={{fontWeight:600,fontSize:15,color:"var(--navy)",marginBottom:12}}>Stage Playbooks</div>
+      <div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:16,lineHeight:1.6}}>
+        Each stage has a playbook. Set a countdown — when a prospect has been in a stage that many days, a badge appears on their card and a HubSpot task is auto-created each morning.
+      </div>
+
+      {STAGES.map(s=>{
+        const pb = playbooks.find(p=>p.stageId===s.id)||{stageId:s.id,countdownDays:0,taskTitle:"",taskType:"CALL",templateId:"",resource:"",resourceUrl:""};
+        const isOpen = expanded===s.id;
+        const isEditing = editing&&editing.stageId===s.id;
+        const justSaved = saved===s.id;
+        return (
+          <div key={s.id} style={{background:"#fff",borderRadius:10,border:"1px solid var(--border)",marginBottom:8,overflow:"hidden"}}>
+            <div onClick={()=>setExpanded(isOpen?null:s.id)} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",cursor:"pointer"}}
+              onMouseEnter={e=>e.currentTarget.style.background="#f9fafb"}
+              onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+              <div style={{width:24,height:24,borderRadius:"50%",background:s.color+"22",color:s.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,fontFamily:"var(--mono)",flexShrink:0}}>{s.id}</div>
+              <div style={{flex:1}}>
+                <div style={{fontSize:13,fontWeight:500,color:"var(--navy)"}}>{s.label}</div>
+                {pb.countdownDays>0&&<div style={{fontSize:11,color:"var(--text-muted)"}}>Follow-up in {pb.countdownDays}d {pb.taskTitle?"· "+pb.taskTitle.slice(0,40)+(pb.taskTitle.length>40?"...":""):""}</div>}
+                {pb.countdownDays===0&&<div style={{fontSize:11,color:"var(--text-muted)"}}>No countdown set</div>}
+              </div>
+              {justSaved&&<span style={{fontSize:11,color:"var(--teal)",fontWeight:500}}>Saved!</span>}
+              <div style={{fontSize:12,color:"var(--text-muted)"}}>{isOpen?"▲":"▼"}</div>
+            </div>
+
+            {isOpen&&(
+              <div style={{borderTop:"1px solid var(--border)",padding:"16px 16px 20px",background:"#fafafa"}}>
+                {s.id>=10?(
+                  <div style={{fontSize:13,color:"var(--text-muted)",textAlign:"center",padding:"8px 0"}}>No playbook needed for this stage.</div>
+                ):(
+                  isEditing ? (
+                    <div style={{display:"flex",flexDirection:"column",gap:12}}>
+                      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+                        <div>
+                          <label style={{fontSize:11,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Countdown (days in stage)</label>
+                          <input type="number" min="0" max="30" value={editing.countdownDays} onChange={e=>setEditing(x=>({...x,countdownDays:parseInt(e.target.value)||0}))} style={{width:"100%",padding:"7px 10px",borderRadius:7,border:"1px solid var(--border)",fontSize:13}} />
+                          <div style={{fontSize:10,color:"var(--text-muted)",marginTop:3}}>0 = no countdown</div>
+                        </div>
+                        <div>
+                          <label style={{fontSize:11,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Task Type</label>
+                          <select value={editing.taskType} onChange={e=>setEditing(x=>({...x,taskType:e.target.value}))} style={{width:"100%",padding:"7px 10px",borderRadius:7,border:"1px solid var(--border)",fontSize:13,background:"#fff"}}>
+                            {TASK_TYPES.map(t=><option key={t}>{t}</option>)}
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <label style={{fontSize:11,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Task Title Template</label>
+                        <input value={editing.taskTitle} onChange={e=>setEditing(x=>({...x,taskTitle:e.target.value}))} placeholder="e.g. Follow up with {{org_name}}" style={{width:"100%",padding:"7px 10px",borderRadius:7,border:"1px solid var(--border)",fontSize:13}} />
+                        <div style={{fontSize:10,color:"var(--text-muted)",marginTop:3}}>{"Use {{org_name}} and {{rep_name}} as variables"}</div>
+                      </div>
+                      <div>
+                        <label style={{fontSize:11,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Suggested Email Template</label>
+                        <select value={editing.templateId} onChange={e=>setEditing(x=>({...x,templateId:e.target.value}))} style={{width:"100%",padding:"7px 10px",borderRadius:7,border:"1px solid var(--border)",fontSize:13,background:"#fff"}}>
+                          <option value="">None</option>
+                          {templates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+                        </select>
+                        <div style={{fontSize:10,color:"var(--text-muted)",marginTop:3}}>Pre-selected when creating a task from this stage</div>
+                      </div>
+                      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+                        <div>
+                          <label style={{fontSize:11,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Pinned Resource Label</label>
+                          <input value={editing.resource} onChange={e=>setEditing(x=>({...x,resource:e.target.value}))} placeholder="e.g. Data Extract Cheat Sheet" style={{width:"100%",padding:"7px 10px",borderRadius:7,border:"1px solid var(--border)",fontSize:13}} />
+                        </div>
+                        <div>
+                          <label style={{fontSize:11,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Resource URL (optional)</label>
+                          <input value={editing.resourceUrl} onChange={e=>setEditing(x=>({...x,resourceUrl:e.target.value}))} placeholder="https://..." style={{width:"100%",padding:"7px 10px",borderRadius:7,border:"1px solid var(--border)",fontSize:13}} />
+                        </div>
+                      </div>
+                      <div style={{display:"flex",gap:10}}>
+                        <button onClick={savePlaybook} disabled={saving} style={{padding:"8px 20px",borderRadius:8,border:"none",background:"var(--navy)",color:"#fff",fontSize:13,fontWeight:500}}>{saving?"Saving...":"Save Playbook"}</button>
+                        <button onClick={()=>setEditing(null)} style={{padding:"8px 16px",borderRadius:8,border:"1px solid var(--border)",background:"transparent",fontSize:13,color:"var(--text-secondary)"}}>Cancel</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:12}}>
+                        {[
+                          ["Countdown",pb.countdownDays>0?pb.countdownDays+"d":"Not set"],
+                          ["Task Type",pb.taskType||"—"],
+                          ["Template",pb.templateId?(templates.find(t=>t.id===pb.templateId)||{name:"—"}).name:"None"],
+                        ].map(([lbl,val])=>(
+                          <div key={lbl} style={{background:"#fff",borderRadius:8,border:"1px solid var(--border)",padding:"8px 12px"}}>
+                            <div style={{fontSize:10,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:2}}>{lbl}</div>
+                            <div style={{fontSize:13,fontWeight:500,color:"var(--navy)"}}>{val}</div>
+                          </div>
+                        ))}
+                      </div>
+                      {pb.resource&&(
+                        <div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:10}}>
+                          Resource: <strong>{pb.resource}</strong>{pb.resourceUrl&&<span> · <a href={pb.resourceUrl} target="_blank" rel="noreferrer" style={{color:"var(--teal-dim)"}}>link</a></span>}
+                        </div>
+                      )}
+                      {pb.taskTitle&&<div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:12}}>Task title: <em>{pb.taskTitle}</em></div>}
+                      <button onClick={()=>startEdit(pb)} style={{padding:"7px 16px",borderRadius:8,border:"1px solid var(--border)",background:"transparent",fontSize:12,color:"var(--text-secondary)",fontWeight:500}}>Edit Playbook</button>
+                    </div>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function App() {
   const [prospects,setProspects]   = useState([]);
   const [templates,setTemplates]   = useState(DEFAULT_TEMPLATES);
+  const [playbooks,setPlaybooks]   = useState(DEFAULT_PLAYBOOKS);
   const [loading,setLoading]       = useState(true);
   const [selected,setSelected]     = useState(null);
   const [taskTarget,setTaskTarget] = useState(null);
@@ -770,9 +982,10 @@ function App() {
       setLoading(true);
       const ok = await initSupabase();
       if (ok) {
-        const [ps,ts] = await Promise.all([dbLoadProspects(),dbLoadTemplates()]);
+        const [ps,ts,pbs] = await Promise.all([dbLoadProspects(),dbLoadTemplates(),dbLoadPlaybooks()]);
         setProspects(ps);
         if (ts.length) setTemplates(ts);
+        if (pbs.length) setPlaybooks(pbs);
       }
       setLoading(false);
     })();
@@ -845,7 +1058,7 @@ function App() {
           <>
             <StatsBar prospects={prospects} />
             {view==="kanban"
-              ? <KanbanView prospects={prospects} onSelect={setSelected} onTask={setTaskTarget} filterRep={filterRep} filterType={filterType} />
+              ? <KanbanView prospects={prospects} onSelect={setSelected} onTask={setTaskTarget} filterRep={filterRep} filterType={filterType} playbooks={playbooks} />
               : <ListView prospects={prospects} onSelect={setSelected} filterRep={filterRep} filterType={filterType} />
             }
           </>
@@ -853,26 +1066,12 @@ function App() {
         {!loading && tab==="dashboard" && <DashTab prospects={prospects} />}
         {!loading && tab==="templates" && <TplTab templates={templates} setTemplates={setTemplates} />}
         {!loading && tab==="settings" && (
-          <div style={{maxWidth:640,margin:"0 auto"}}>
-            <h2 style={{fontSize:18,fontWeight:600,color:"var(--navy)",marginBottom:20}}>Settings</h2>
-            <div style={{background:"#f0faf6",borderRadius:10,border:"1px solid #9FE1CB",padding:"14px 18px",fontSize:13,color:"#0F6E56",lineHeight:1.7}}>
-              <strong>Credentials are managed via Netlify Environment Variables.</strong> Nothing sensitive is stored in this file or in GitHub. Set SUPABASE_URL, SUPABASE_KEY, HS_PORTAL_ID, and HS_PRIVATE_APP_TOKEN in Netlify under Site Settings / Environment Variables.
-            </div>
-            <div style={{background:"#fff",borderRadius:12,border:"1px solid var(--border)",padding:24,marginTop:16}}>
-              <div style={{fontWeight:600,fontSize:15,color:"var(--navy)",marginBottom:16}}>Pipeline Stages</div>
-              {STAGES.map(s=>(
-                <div key={s.id} style={{display:"flex",alignItems:"center",gap:10,marginBottom:8}}>
-                  <div style={{width:22,height:22,borderRadius:"50%",background:s.color+"22",color:s.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,fontFamily:"var(--mono)",flexShrink:0}}>{s.id}</div>
-                  <div style={{flex:1,padding:"6px 10px",borderRadius:7,border:"1px solid var(--border)",fontSize:13,color:"var(--text-secondary)",background:"#f9fafb"}}>{s.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <SettingsTab playbooks={playbooks} setPlaybooks={setPlaybooks} templates={templates} />
         )}
       </main>
-      {taskTarget && <TaskModal prospect={taskTarget} templates={templates} onClose={()=>setTaskTarget(null)} onDone={msg=>{setTaskTarget(null);}} />}
+      {taskTarget && <TaskModal prospect={taskTarget} templates={templates} defaultTemplateId={(playbooks.find(pb=>pb.stageId===taskTarget.stage)||{}).templateId} onClose={()=>setTaskTarget(null)} onDone={()=>setTaskTarget(null)} />}
       {showAdd && <AddModal onClose={()=>setShowAdd(false)} onAdd={addProspect} />}
-      {selected && <Panel prospect={selected} templates={templates} onClose={()=>setSelected(null)} onUpdate={updateProspect} />}
+      {selected && <Panel prospect={selected} templates={templates} playbooks={playbooks} onClose={()=>setSelected(null)} onUpdate={updateProspect} />}
     </div>
   );
 }

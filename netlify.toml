@@ -20,3 +20,7 @@
 
 [build.environment]
   NODE_VERSION = "18"
+
+# ── Scheduled function — runs daily at 8am ET (13:00 UTC) ──
+[functions."scheduler"]
+  schedule = "0 13 * * *"
