@@ -10,505 +10,266 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  :root {
-    --navy: #0d1f2d;
-    --navy-80: #1a3347;
-    --navy-60: #2a4a63;
-    --teal: #1D9E75;
-    --teal-light: #2dd4b8;
-    --teal-dim: #0F6E56;
-    --coral: #e8604c;
-    --coral-dim: #993C1D;
-    --gold: #d4a843;
-    --gold-dim: #854F0B;
-    --surface: #f5f7fa;
-    --card: #ffffff;
-    --border: rgba(13,31,45,0.12);
-    --border-strong: rgba(13,31,45,0.25);
-    --text: #0d1f2d;
-    --text-secondary: #4a6175;
-    --text-muted: #8ba1b3;
-    --font: 'DM Sans', sans-serif;
-    --mono: 'DM Mono', monospace;
-    --radius: 10px;
-    --radius-lg: 14px;
-    --shadow: 0 1px 3px rgba(13,31,45,0.08), 0 4px 12px rgba(13,31,45,0.06);
-    --shadow-md: 0 2px 8px rgba(13,31,45,0.1), 0 8px 24px rgba(13,31,45,0.08);
-  }
-  html, body, #root { height: 100%; background: var(--surface); font-family: var(--font); color: var(--text); }
-  button { font-family: var(--font); cursor: pointer; }
-  input, select, textarea { font-family: var(--font); }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: rgba(13,31,45,0.2); border-radius: 3px; }
-  @keyframes spin { to { transform: rotate(360deg); } }
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0d1f2d;--teal:#1D9E75;--teal-dim:#0F6E56;--teal-light:#2dd4b8;
+  --coral:#e8604c;--coral-dim:#993C1D;--gold:#d4a843;--gold-dim:#854F0B;
+  --surface:#f5f7fa;--border:rgba(13,31,45,0.12);
+  --text:#0d1f2d;--text-secondary:#4a6175;--text-muted:#8ba1b3;
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+  --shadow-md:0 2px 8px rgba(13,31,45,0.1),0 8px 24px rgba(13,31,45,0.08);
+}
+html,body,#root{height:100%;background:var(--surface);font-family:var(--font);color:var(--text)}
+button{font-family:var(--font);cursor:pointer}
+input,select,textarea{font-family:var(--font)}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:rgba(13,31,45,0.2);border-radius:3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
 <div id="root"></div>
 <script type="text/babel">
-const { useState, useEffect, useRef, useCallback } = React;
+const { useState, useEffect } = React;
 
-/* ─── CONSTANTS ─────────────────────────────────────────── */
 const STAGES = [
-  { id: 1, label: "Prospect Identified", color: "#8ba1b3", short: "IDENT" },
-  { id: 2, label: "Outreach Active", color: "#d4a843", short: "OUTREACH" },
-  { id: 3, label: "Offer Extended", color: "#1D9E75", short: "OFFERED" },
-  { id: 4, label: "Extract Call Scheduled", color: "#2dd4b8", short: "SCHED" },
-  { id: 5, label: "Extract Call Complete", color: "#1a7a5e", short: "CALLED" },
-  { id: 6, label: "Data Received", color: "#0d5c42", short: "DATA IN" },
-  { id: 7, label: "Analysis Delivered", color: "#d4a843", short: "ANALYZED" },
-  { id: 8, label: "Follow-Up / Discovery", color: "#e8604c", short: "DISCO" },
-  { id: 9, label: "Trial Active", color: "#1D9E75", short: "TRIAL" },
-  { id: 10, label: "Converted", color: "#0d5c42", short: "WON" },
-  { id: 11, label: "Disqualified / Lost", color: "#8ba1b3", short: "LOST" },
+  {id:1,label:"Prospect Identified",color:"#8ba1b3"},
+  {id:2,label:"Outreach Active",color:"#d4a843"},
+  {id:3,label:"Offer Extended",color:"#1D9E75"},
+  {id:4,label:"Extract Call Scheduled",color:"#2dd4b8"},
+  {id:5,label:"Extract Call Complete",color:"#1a7a5e"},
+  {id:6,label:"Data Received",color:"#0d5c42"},
+  {id:7,label:"Analysis Delivered",color:"#d4a843"},
+  {id:8,label:"Follow-Up / Discovery",color:"#e8604c"},
+  {id:9,label:"Trial Active",color:"#1D9E75"},
+  {id:10,label:"Converted",color:"#0d5c42"},
+  {id:11,label:"Disqualified / Lost",color:"#8ba1b3"},
+];
+const REPS = ["Jay","Joel","Kurt"];
+const PTYPES = [
+  {id:"trial",label:"Trial",bg:"#e6f5ef",color:"#0F6E56"},
+  {id:"non-trial",label:"Non-Trial",bg:"#e6f1fb",color:"#185FA5"},
+];
+const DEFAULT_TEMPLATES = [
+  {id:"t1",name:"Initial Outreach — Declining",subject:"{{org_name}}: your donors may be quietly leaving",body:"Hi {{first_name}},\n\nI noticed {{org_name}} is navigating some headwinds in donor retention. The challenge is real — and most development teams don't see it clearly until it's already cost them.\n\nRaiseTell works exclusively from your existing Raiser's Edge NXT data to surface exactly which donors are at risk, who's primed to upgrade, and where your recapture opportunities are hiding.\n\nNo IT. No data exports. No canned demo.\n\nI'd like to offer a 20-minute call with one of our subject matter experts. We'll walk you through how to securely extract a blinded version of your giving history.\n\nWould this week or next work?\n\n{{rep_name}}\nRaiseTell"},
+  {id:"t2",name:"Initial Outreach — Stable",subject:"{{org_name}}: you're steady — here's how to grow",body:"Hi {{first_name}},\n\nStable is good. But there are almost always upgrade opportunities, recapture wins, and major gift prospects sitting dormant in your own data.\n\nRaiseTell surfaces all of it. 160+ pre-built analytics. No IT, no enrichment.\n\n20 minutes with one of our SMEs. Interested?\n\n{{rep_name}}\nRaiseTell"},
+  {id:"t3",name:"Initial Outreach — Growing",subject:"{{org_name}}: let's make sure this growth sticks",body:"Hi {{first_name}},\n\nGrowth in fundraising is hard-won. RaiseTell gives your team daily, prioritized guidance from your Raiser's Edge NXT data.\n\nJust a 20-minute call and we deliver a custom analysis back to you. Worth it?\n\n{{rep_name}}\nRaiseTell"},
+  {id:"t4",name:"Offer Follow-Up",subject:"Following up — custom analysis for {{org_name}}",body:"Hi {{first_name}},\n\nWanted to circle back on the offer to run a custom analysis of {{org_name}}'s donor giving history.\n\nA 20-minute call, you extract blinded giving data, and we return a full analysis. Does this week work?\n\n{{rep_name}}\nRaiseTell"},
+  {id:"t5",name:"Analysis Delivery",subject:"Your custom RaiseTell analysis is ready, {{first_name}}",body:"Hi {{first_name}},\n\nYour custom analysis is attached. I'd love to walk through the key findings — typically 30 minutes.\n\nWould you have time this week or next?\n\n{{rep_name}}\nRaiseTell\n\nP.S. I have a limited number of free trial slots — happy to grab one for you."},
+  {id:"t6",name:"Trial Check-In",subject:"How is the RaiseTell trial going, {{first_name}}?",body:"Hi {{first_name}},\n\nJust checking in on your RaiseTell trial — wanted to make sure your team is getting value.\n\nTrial runs through {{trial_end_date}}. Happy to jump on a quick call for any questions.\n\n{{rep_name}}\nRaiseTell"},
 ];
 
-const SEGMENTS = [
-  { id: "declining", label: "A-Hot / Declining", color: "#e8604c" },
-  { id: "stable", label: "Stable", color: "#d4a843" },
-  { id: "growing", label: "Growing", color: "#1D9E75" },
-];
-
-const REPS = ["Joel", "Robert", "KC"];
-
-const EMAIL_TEMPLATES = [
-  {
-    id: "t1", name: "Initial Outreach — Declining",
-    segment: "declining",
-    subject: "{{org_name}}: your donors may be quietly leaving",
-    body: `Hi {{first_name}},\n\nI noticed {{org_name}} is navigating some headwinds in donor retention. The challenge is real — and most development teams don't see it clearly until it's already cost them.\n\nRaiseTell works exclusively from your existing Raiser's Edge NXT data to surface exactly which donors are at risk, who's primed to upgrade, and where your recapture opportunities are hiding.\n\nNo IT. No data exports. No canned demo.\n\nInstead, I'd like to offer a 20-minute call with one of our subject matter experts. We'll walk you through how to securely extract a blinded version of your giving history — and produce a custom analysis of what your data is actually telling you. You review it on your own terms.\n\nWould this week or next work for a short call?\n\n{{rep_name}}\nRaiseTell`
-  },
-  {
-    id: "t2", name: "Initial Outreach — Stable",
-    segment: "stable",
-    subject: "{{org_name}}: you're steady — here's how to grow",
-    body: `Hi {{first_name}},\n\nStable is good. But with a platform like Raiser's Edge NXT, there are almost always upgrade opportunities, recapture wins, and new major gift prospects sitting dormant in your own data — they just haven't been identified yet.\n\nRaiseTell surfaces all of it. 160+ pre-built analytics. No IT, no enrichment, no outside data. Just what your donors are already telling you.\n\nI'd love to show you what your data looks like through RaiseTell's lens. We offer a custom analysis of your own blinded giving history — a real deliverable, not a slide deck.\n\n20 minutes with one of our SMEs. We'll walk you through it.\n\nInterested?\n\n{{rep_name}}\nRaiseTell`
-  },
-  {
-    id: "t3", name: "Initial Outreach — Growing",
-    segment: "growing",
-    subject: "{{org_name}}: let's make sure this growth sticks",
-    body: `Hi {{first_name}},\n\nGrowth in fundraising is hard-won — and keeping it is harder. The organizations that sustain momentum are the ones who know exactly which donors to call, when, and why.\n\nRaiseTell gives your team daily, prioritized guidance sourced entirely from your Raiser's Edge NXT data. No guesswork. No spreadsheets. 48-hour activation.\n\nI'd like to offer a custom analysis of your own blinded giving history — it's the best way to see what RaiseTell would actually show your team. No demo. No slide deck.\n\nJust a 20-minute call to walk you through the extract, and we deliver the analysis back to you.\n\nWorth 20 minutes?\n\n{{rep_name}}\nRaiseTell`
-  },
-  {
-    id: "t4", name: "Offer Follow-Up",
-    segment: "all",
-    subject: "Following up — custom analysis for {{org_name}}",
-    body: `Hi {{first_name}},\n\nWanted to circle back on the offer to run a custom analysis of {{org_name}}'s donor giving history.\n\nThe process is simple:\n• 20-minute call with one of our subject matter experts\n• You extract a blinded version of your giving data (amounts, dates, anonymous ID — no names)\n• We return a full custom analysis of what your data is telling you\n\nYou review it on your own terms. No commitment, no pressure.\n\nDoes this week work for a quick call?\n\n{{rep_name}}\nRaiseTell`
-  },
-  {
-    id: "t5", name: "Analysis Delivery",
-    segment: "all",
-    subject: "Your custom RaiseTell analysis is ready, {{first_name}}",
-    body: `Hi {{first_name}},\n\nYour custom analysis is attached. Here's what we found in {{org_name}}'s data:\n\nI'd love to walk you through the key findings — typically 30 minutes is enough to go deep on what matters most for your team right now.\n\nWould you have time this week or next?\n\n{{rep_name}}\nRaiseTell\n\nP.S. I have a limited number of free trial slots that let you see these analytics live with your own data — happy to grab one for you if timing works.`
-  },
-];
-
-const HUBSPOT_SEQUENCES = [
-  { id: "hs1", name: "Declining Org Sequence", segment: "declining" },
-  { id: "hs2", name: "Stable Org Sequence", segment: "stable" },
-  { id: "hs3", name: "Growing Org Sequence", segment: "growing" },
-  { id: "hs4", name: "Post-Analysis Follow-Up", segment: "all" },
-  { id: "hs5", name: "Trial Nurture Sequence", segment: "all" },
-];
-
-/* ─── SEED DATA removed — all data now live from Supabase ─ */
-
-/* ─── HELPERS ────────────────────────────────────────────── */
-function daysAgo(dateStr) {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  return Math.floor(diff / 86400000);
-}
-function daysUntil(dateStr) {
-  if (!dateStr) return null;
-  const diff = new Date(dateStr).getTime() - Date.now();
-  return Math.floor(diff / 86400000);
-}
-function fillTemplate(template, prospect) {
-  const parts = prospect.contact.split(" ");
-  return template
-    .replace(/{{first_name}}/g, parts[0] || prospect.contact)
-    .replace(/{{org_name}}/g, prospect.org)
-    .replace(/{{rep_name}}/g, prospect.rep)
-    .replace(/{{trial_end_date}}/g, prospect.trialEnd || "TBD");
-}
-function getStage(id) { return STAGES.find(s => s.id === id); }
-function getSegment(id) { return SEGMENTS.find(s => s.id === id); }
-
-/* ═══════════════════════════════════════════════════════════
-   SUPABASE + HUBSPOT — LIVE DATA LAYER
-   Reads SUPABASE_URL, SUPABASE_KEY, HS_PORTAL_ID, HS_TOKEN
-   from window.__ENV__ (injected by Netlify at build time)
-   or falls back to the constants below for local dev.
-   ═══════════════════════════════════════════════════════════ */
-
-/* ── Config loaded from /api/env (Netlify function) ─────────
-   No credentials are stored in this file or in GitHub.
-   All values come from Netlify Environment Variables.
-   ──────────────────────────────────────────────────────── */
-const HS_PORTAL_ID = "";
-const HS_TOKEN     = "";
 let sb = null;
-
 async function initSupabase() {
   try {
     const res = await fetch("/api/env");
-    if (!res.ok) throw new Error("Could not load /api/env");
+    if (!res.ok) throw new Error("no /api/env");
     const cfg = await res.json();
-    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_KEY) {
-      console.warn("[RaiseTell] Supabase credentials not set in Netlify env vars. Running in demo mode.");
-      return false;
-    }
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_KEY) return false;
     sb = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
     return true;
-  } catch (e) {
-    console.warn("[RaiseTell] Could not reach /api/env — running in demo mode.", e.message);
-    return false;
-  }
+  } catch(e) { console.warn("[RaiseTell] Demo mode:", e.message); return false; }
 }
 
-/* ── DB helpers — Prospects ──────────────────────────────── */
+function today() { return new Date().toISOString().split("T")[0]; }
+function daysAgo(d) { return d ? Math.floor((Date.now()-new Date(d).getTime())/86400000) : 0; }
+function daysUntil(d) { return d ? Math.floor((new Date(d).getTime()-Date.now())/86400000) : null; }
+function getStage(id) { return STAGES.find(s=>s.id===id)||STAGES[0]; }
+function fillTpl(str, p, rep) {
+  const fn = (p.contact||"").split(" ")[0];
+  return (str||"")
+    .replace(/\{\{first_name\}\}/g, fn)
+    .replace(/\{\{org_name\}\}/g, p.org||"")
+    .replace(/\{\{rep_name\}\}/g, rep||p.rep||"")
+    .replace(/\{\{trial_end_date\}\}/g, p.trialEnd||"TBD");
+}
+
+async function dbQ(table, fn) {
+  if (!sb) return null;
+  const q = sb.from(table);
+  return fn(q);
+}
 async function dbLoadProspects() {
   if (!sb) return [];
-  const { data, error } = await sb
-    .from("prospects")
-    .select("*")
-    .eq("archived", false)
-    .order("stage_date", { ascending: false });
-  if (error) { console.error("[Supabase] loadProspects:", error.message); return []; }
-  return (data || []).map(dbToApp);
-}
-
-async function dbAddProspect(p) {
-  if (!sb) return p;
-  const row = appToDB(p);
-  const { data, error } = await sb.from("prospects").insert([row]).select().single();
-  if (error) { console.error("[Supabase] addProspect:", error.message); return null; }
-  await dbLogActivity(data.id, "added", "Prospect added");
-  return dbToApp(data);
-}
-
-async function dbUpdateProspect(p) {
-  if (!sb) return;
-  const { id, ...row } = appToDB(p);
-  const { error } = await sb.from("prospects").update(row).eq("id", p.id);
-  if (error) console.error("[Supabase] updateProspect:", error.message);
-}
-
-/* ── DB helpers — Notes ──────────────────────────────────── */
-async function dbLoadNotes(prospectId) {
-  if (!sb) return [];
-  const { data, error } = await sb
-    .from("notes")
-    .select("*")
-    .eq("prospect_id", prospectId)
-    .order("created_at", { ascending: true });
-  if (error) { console.error("[Supabase] loadNotes:", error.message); return []; }
-  return (data || []).map(n => n.body);
-}
-
-async function dbAddNote(prospectId, body) {
-  if (!sb) return;
-  const { error } = await sb.from("notes").insert([{ prospect_id: prospectId, body }]);
-  if (error) console.error("[Supabase] addNote:", error.message);
-}
-
-/* ── DB helpers — Activity Log ───────────────────────────── */
-async function dbLoadActivity(prospectId) {
-  if (!sb) return [];
-  const { data, error } = await sb
-    .from("activity_log")
-    .select("*")
-    .eq("prospect_id", prospectId)
-    .order("created_at", { ascending: false });
-  if (error) { console.error("[Supabase] loadActivity:", error.message); return []; }
-  return (data || []).map(a => ({
-    type: a.type,
-    text: a.text,
-    date: a.created_at ? a.created_at.split("T")[0] : "",
+  const {data,error} = await sb.from("prospects").select("*").eq("archived",false).order("stage_date",{ascending:false});
+  if (error){console.error(error.message);return[];}
+  return (data||[]).map(r=>({
+    id:r.id,org:r.org,contact:r.contact,email:r.email||"",
+    prospectType:r.segment||"non-trial",stage:r.stage,rep:r.rep,
+    addedDate:r.added_date||"",stageDate:r.stage_date||"",
+    trialStart:r.trial_start||null,trialEnd:r.trial_end||null,
+    hsContactId:r.hs_contact_id||null,hsDealId:r.hs_deal_id||null,
+    notes:[],activity:[]
   }));
 }
-
-async function dbLogActivity(prospectId, type, text, meta = null) {
-  if (!sb) return;
-  const { error } = await sb.from("activity_log").insert([{
-    prospect_id: prospectId, type, text,
-    meta: meta ? JSON.stringify(meta) : null,
-  }]);
-  if (error) console.error("[Supabase] logActivity:", error.message);
+async function dbAddProspect(p) {
+  if (!sb) return p;
+  const row = {org:p.org,contact:p.contact,email:p.email||null,segment:p.prospectType||"non-trial",
+    stage:p.stage,rep:p.rep,added_date:p.addedDate||today(),stage_date:p.stageDate||today(),
+    trial_start:p.trialStart||null,trial_end:p.trialEnd||null,hs_contact_id:p.hsContactId||null};
+  const {data,error} = await sb.from("prospects").insert([row]).select().single();
+  if (error){console.error(error.message);return p;}
+  await dbLog(data.id,"added","Prospect added");
+  return {...p,id:data.id};
 }
-
-/* ── DB helpers — Email Templates ───────────────────────── */
+async function dbSaveProspect(p) {
+  if (!sb) return;
+  const {error} = await sb.from("prospects").update({
+    org:p.org,contact:p.contact,email:p.email||null,segment:p.prospectType||"non-trial",
+    stage:p.stage,rep:p.rep,stage_date:p.stageDate,
+    trial_start:p.trialStart||null,trial_end:p.trialEnd||null
+  }).eq("id",p.id);
+  if (error) console.error(error.message);
+}
+async function dbLoadNotes(pid) {
+  if (!sb) return [];
+  const {data} = await sb.from("notes").select("*").eq("prospect_id",pid).order("created_at",{ascending:true});
+  return (data||[]).map(n=>n.body);
+}
+async function dbAddNote(pid, body) {
+  if (!sb) return;
+  await sb.from("notes").insert([{prospect_id:pid,body}]);
+}
+async function dbLoadActivity(pid) {
+  if (!sb) return [];
+  const {data} = await sb.from("activity_log").select("*").eq("prospect_id",pid).order("created_at",{ascending:false});
+  return (data||[]).map(a=>({type:a.type,text:a.text,date:(a.created_at||"").split("T")[0]}));
+}
+async function dbLog(pid, type, text, meta) {
+  if (!sb) return;
+  await sb.from("activity_log").insert([{prospect_id:pid,type,text,meta:meta?JSON.stringify(meta):null}]);
+}
 async function dbLoadTemplates() {
   if (!sb) return [];
-  const { data, error } = await sb
-    .from("email_templates")
-    .select("*")
-    .order("sort_order", { ascending: true });
-  if (error) { console.error("[Supabase] loadTemplates:", error.message); return []; }
-  return data || [];
+  const {data} = await sb.from("email_templates").select("*").order("sort_order",{ascending:true});
+  return data||[];
 }
-
-async function dbSaveTemplate(t) {
+async function dbSaveTpl(t) {
   if (!sb) return;
-  if (t.id && !t.id.startsWith("new_")) {
-    const { error } = await sb.from("email_templates")
-      .update({ name: t.name, segment: t.segment, subject: t.subject, body: t.body })
-      .eq("id", t.id);
-    if (error) console.error("[Supabase] updateTemplate:", error.message);
+  if (t.id && !String(t.id).startsWith("new_")) {
+    await sb.from("email_templates").update({name:t.name,subject:t.subject,body:t.body}).eq("id",t.id);
   } else {
-    const { error } = await sb.from("email_templates")
-      .insert([{ name: t.name, segment: t.segment, subject: t.subject, body: t.body, sort_order: 99 }]);
-    if (error) console.error("[Supabase] insertTemplate:", error.message);
+    await sb.from("email_templates").insert([{name:t.name,subject:t.subject,body:t.body,sort_order:99,segment:"all"}]);
   }
 }
-
-async function dbDeleteTemplate(id) {
+async function dbDelTpl(id) {
   if (!sb) return;
-  const { error } = await sb.from("email_templates").delete().eq("id", id);
-  if (error) console.error("[Supabase] deleteTemplate:", error.message);
+  await sb.from("email_templates").delete().eq("id",id);
 }
-
-/* ── Row mappers (snake_case DB ↔ camelCase app) ─────────── */
-function dbToApp(r) {
-  return {
-    id:         r.id,
-    org:        r.org,
-    contact:    r.contact,
-    email:      r.email || "",
-    segment:    r.segment,
-    stage:      r.stage,
-    rep:        r.rep,
-    addedDate:  r.added_date  || "",
-    stageDate:  r.stage_date  || "",
-    trialStart: r.trial_start || null,
-    trialEnd:   r.trial_end   || null,
-    hsContactId: r.hs_contact_id || null,
-    hsDealId:   r.hs_deal_id   || null,
-    notes:      [],   // loaded separately on panel open
-    activity:   [],   // loaded separately on panel open
-  };
-}
-
-function appToDB(p) {
-  return {
-    id:           p.id,
-    org:          p.org,
-    contact:      p.contact,
-    email:        p.email || null,
-    segment:      p.segment,
-    stage:        p.stage,
-    rep:          p.rep,
-    added_date:   p.addedDate   || new Date().toISOString().split("T")[0],
-    stage_date:   p.stageDate   || new Date().toISOString().split("T")[0],
-    trial_start:  p.trialStart  || null,
-    trial_end:    p.trialEnd    || null,
-    hs_contact_id: p.hsContactId || null,
-    hs_deal_id:   p.hsDealId    || null,
-  };
-}
-
-/* ═══════════════════════════════════════════════════════════
-   HUBSPOT API CALLS
-   All routed through a Netlify Function (/api/hubspot)
-   to keep HS_TOKEN server-side only.
-   ═══════════════════════════════════════════════════════════ */
 
 async function hsPost(path, body) {
   try {
-    const res = await fetch(`/api/hubspot${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
-      const txt = await res.text();
-      console.error(`[HubSpot] POST ${path} failed:`, txt);
-      return null;
-    }
-    return res.json();
-  } catch (e) {
-    console.error(`[HubSpot] fetch error:`, e);
-    return null;
-  }
+    const r = await fetch("/api/hubspot"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    return r.ok ? r.json() : null;
+  } catch(e){console.error("[HS]",e);return null;}
 }
-
-async function hsPatch(path, body) {
+async function hsSearchContacts(q) {
   try {
-    const res = await fetch(`/api/hubspot${path}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) { console.error(`[HubSpot] PATCH ${path} failed`); return null; }
-    return res.json();
-  } catch (e) { console.error(e); return null; }
+    const r = await fetch("/api/hubspot/search-contacts?q="+encodeURIComponent(q));
+    return r.ok ? r.json() : [];
+  } catch(e){return[];}
+}
+async function hsCreateTask(payload) { return hsPost("/create-task",payload); }
+async function hsLogActivity(email, note) { return hsPost("/log-activity",{contactEmail:email,note}); }
+async function hsUpdateDeal(dealId, stage) {
+  if (!dealId) return;
+  try { await fetch("/api/hubspot/deal/"+dealId,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({stage})}); } catch(e){}
 }
 
-async function hsEnrollSequence(contactEmail, sequenceId) {
-  console.log(`[HubSpot] Enroll ${contactEmail} in sequence ${sequenceId}`);
-  return hsPost("/enroll-sequence", { contactEmail, sequenceId });
+function Spinner() {
+  return React.createElement("div",{style:{width:18,height:18,border:"2px solid var(--teal)",borderTopColor:"transparent",borderRadius:"50%",animation:"spin 0.8s linear infinite"}});
 }
-
-async function hsUpdateDealStage(hsDealId, stageLabel) {
-  if (!hsDealId) return;
-  console.log(`[HubSpot] Update deal ${hsDealId} → ${stageLabel}`);
-  return hsPatch(`/deal/${hsDealId}`, { stage: stageLabel });
+function TypeBadge({type}) {
+  const t = PTYPES.find(x=>x.id===type)||PTYPES[1];
+  return <span style={{background:t.bg,color:t.color,fontSize:11,fontWeight:600,padding:"2px 8px",borderRadius:20,fontFamily:"var(--mono)",whiteSpace:"nowrap"}}>{t.label}</span>;
 }
-
-async function hsLogActivity(contactEmail, note) {
-  console.log(`[HubSpot] Log activity for ${contactEmail}`);
-  return hsPost("/log-activity", { contactEmail, note });
-}
-
-async function hsPullContacts() {
-  try {
-    const res = await fetch("/api/hubspot/contacts");
-    if (!res.ok) return [];
-    return res.json();
-  } catch (e) { return []; }
-}
-
-/* ═══════════════════════════════════════════════════════════
-   COMPONENTS
-   ═══════════════════════════════════════════════════════════ */
-
-/* ── Segment Badge ── */
-function SegBadge({ seg }) {
-  const s = getSegment(seg);
-  if (!s) return null;
-  const bg = seg === "declining" ? "#fde8e5" : seg === "stable" ? "#fef8e7" : "#e6f5ef";
-  const col = seg === "declining" ? "#993C1D" : seg === "stable" ? "#854F0B" : "#0F6E56";
-  return <span style={{ background: bg, color: col, fontSize: 11, fontWeight: 500, padding: "2px 8px", borderRadius: 20, letterSpacing: "0.02em", fontFamily: "var(--mono)", whiteSpace: "nowrap" }}>{s.label}</span>;
-}
-
-/* ── Stage Pill ── */
-function StagePill({ stageId }) {
+function StagePill({stageId}) {
   const s = getStage(stageId);
-  if (!s) return null;
-  return <span style={{ background: s.color + "22", color: s.color, border: `1px solid ${s.color}44`, fontSize: 11, fontWeight: 500, padding: "2px 8px", borderRadius: 20, fontFamily: "var(--mono)", whiteSpace: "nowrap" }}>{s.label}</span>;
+  return <span style={{background:s.color+"22",color:s.color,border:"1px solid "+s.color+"44",fontSize:11,fontWeight:500,padding:"2px 8px",borderRadius:20,fontFamily:"var(--mono)",whiteSpace:"nowrap"}}>{s.label}</span>;
 }
-
-/* ── Days Badge ── */
-function DaysBadge({ date, label }) {
+function DaysBadge({date}) {
   const d = daysAgo(date);
-  const col = d > 14 ? "#e8604c" : d > 7 ? "#d4a843" : "#1D9E75";
-  return <span style={{ color: col, fontSize: 11, fontFamily: "var(--mono)" }}>{d}d {label}</span>;
+  const col = d>14?"#e8604c":d>7?"#d4a843":"#1D9E75";
+  return <span style={{color:col,fontSize:11,fontFamily:"var(--mono)",fontWeight:500}}>{d}d in stage</span>;
 }
-
-/* ── Trial Countdown ── */
-function TrialCountdown({ endDate }) {
+function TrialCountdown({endDate}) {
   if (!endDate) return null;
   const d = daysUntil(endDate);
-  const col = d < 5 ? "#e8604c" : d < 10 ? "#d4a843" : "#1D9E75";
-  return (
-    <span style={{ background: col + "22", color: col, border: `1px solid ${col}44`, fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 20, fontFamily: "var(--mono)" }}>
-      {d < 0 ? "EXPIRED" : `${d}d left`}
-    </span>
-  );
+  const col = d<5?"#e8604c":d<10?"#d4a843":"#1D9E75";
+  return <span style={{background:col+"22",color:col,border:"1px solid "+col+"44",fontSize:11,fontWeight:600,padding:"2px 8px",borderRadius:20,fontFamily:"var(--mono)"}}>{d<0?"EXPIRED":d+"d left"}</span>;
+}
+function Avatar({name,size=28}) {
+  const ini = (name||"?").split(" ").map(p=>p[0]).slice(0,2).join("").toUpperCase();
+  const C = {Jay:["#faeeda","#854F0B"],Joel:["#e6f1fb","#185FA5"],Kurt:["#e1f5ee","#0F6E56"]};
+  const [bg,col] = C[name]||["#f1efe8","#5F5E5A"];
+  return <div style={{width:size,height:size,borderRadius:"50%",background:bg,display:"flex",alignItems:"center",justifyContent:"center",fontSize:size*0.36,fontWeight:600,color:col,flexShrink:0}}>{ini}</div>;
 }
 
-/* ── Avatar ── */
-function Avatar({ name, size = 32 }) {
-  const initials = name.split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase();
-  const colors = { Joel: ["#e6f1fb", "#185FA5"], Robert: ["#e1f5ee", "#0F6E56"], KC: ["#faeeda", "#854F0B"] };
-  const [bg, col] = colors[name] || ["#f1efe8", "#5F5E5A"];
-  return (
-    <div style={{ width: size, height: size, borderRadius: "50%", background: bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.38, fontWeight: 600, color: col, flexShrink: 0 }}>
-      {initials}
-    </div>
-  );
-}
-
-/* ── Email Composer Modal ── */
-function EmailModal({ prospect, onClose, onSent, templates }) {
-  const relevant = (templates || []).filter(t => t.segment === "all" || t.segment === prospect.segment);
-  const [selected, setSelected] = useState(relevant[0]?.id || "");
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
-  const [hsSeq, setHsSeq] = useState("");
-  const [mode, setMode] = useState("template"); // "template" | "sequence"
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-
-  useEffect(() => {
-    const tpl = EMAIL_TEMPLATES.find(t => t.id === selected);
-    if (tpl && prospect) {
-      setSubject(fillTemplate(tpl.subject, prospect));
-      setBody(fillTemplate(tpl.body, prospect));
-    }
-  }, [selected, prospect]);
-
-  async function handleSend() {
-    setSending(true);
-    if (mode === "sequence" && hsSeq) {
-      await hsEnrollSequence(prospect.email, hsSeq);
-      const seq = HUBSPOT_SEQUENCES.find(s => s.id === hsSeq);
-      onSent(`HubSpot sequence enrolled: ${seq?.name}`);
-    } else {
-      await hsLogActivity(prospect.email, `Email sent: ${subject}`);
-      onSent(`Email sent: ${subject}`);
-    }
-    setSending(false);
-    setSent(true);
-    setTimeout(onClose, 1200);
+function TaskModal({prospect,templates,onClose,onDone}) {
+  const [title,setTitle] = useState("Follow up with "+prospect.contact+" — "+prospect.org);
+  const [due,setDue] = useState(today());
+  const [rep,setRep] = useState(prospect.rep||"Jay");
+  const [tplId,setTplId] = useState("");
+  const [notes,setNotes] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [ok,setOk] = useState(false);
+  useEffect(()=>{
+    if (!tplId){setNotes("");return;}
+    const t = templates.find(x=>x.id===tplId);
+    if (t) setNotes(fillTpl(t.body,prospect,rep));
+  },[tplId,rep]);
+  async function create() {
+    setBusy(true);
+    await hsCreateTask({contactEmail:prospect.email,title,dueDate:due,assignedRep:rep,notes,orgName:prospect.org});
+    await dbLog(prospect.id,"hs","HubSpot task created: "+title,{due,rep});
+    onDone("Task created: "+title);
+    setOk(true); setBusy(false);
+    setTimeout(onClose,900);
   }
-
-  const segs = HUBSPOT_SEQUENCES.filter(s => s.segment === "all" || s.segment === prospect.segment);
-
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(13,31,45,0.55)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 640, maxHeight: "90vh", overflowY: "auto", boxShadow: "0 8px 40px rgba(13,31,45,0.25)" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid var(--border)" }}>
+    <div style={{position:"fixed",inset:0,background:"rgba(13,31,45,0.55)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:580,maxHeight:"90vh",overflowY:"auto",boxShadow:"0 8px 40px rgba(13,31,45,0.25)",animation:"fadeIn 0.15s"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"18px 24px",borderBottom:"1px solid var(--border)"}}>
           <div>
-            <div style={{ fontWeight: 600, fontSize: 15, color: "var(--navy)" }}>Send Email / Sequence</div>
-            <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>{prospect.org} — {prospect.contact}</div>
+            <div style={{fontWeight:600,fontSize:15,color:"var(--navy)"}}>Create HubSpot Task</div>
+            <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:2}}>{prospect.org} — {prospect.contact}</div>
           </div>
-          <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 20, color: "var(--text-muted)", lineHeight: 1 }}>×</button>
+          <button onClick={onClose} style={{background:"none",border:"none",fontSize:22,color:"var(--text-muted)",lineHeight:1}}>x</button>
         </div>
-
-        <div style={{ padding: "16px 24px" }}>
-          {/* Mode Toggle */}
-          <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-            {["template", "sequence"].map(m => (
-              <button key={m} onClick={() => setMode(m)} style={{ flex: 1, padding: "8px 0", borderRadius: 8, border: `1.5px solid ${mode === m ? "var(--teal)" : "var(--border)"}`, background: mode === m ? "#e6f5ef" : "transparent", color: mode === m ? "var(--teal-dim)" : "var(--text-secondary)", fontWeight: 500, fontSize: 13 }}>
-                {m === "template" ? "Send Template Email" : "Enroll in HubSpot Sequence"}
-              </button>
-            ))}
+        <div style={{padding:"20px 24px",display:"flex",flexDirection:"column",gap:14}}>
+          <div>
+            <label style={{fontSize:12,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Task Title</label>
+            <input value={title} onChange={e=>setTitle(e.target.value)} style={{width:"100%",padding:"8px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13}} />
           </div>
-
-          {mode === "template" ? (
-            <>
-              <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>Template</label>
-              <select value={selected} onChange={e => setSelected(e.target.value)} style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", marginBottom: 12, fontSize: 13, background: "#fff" }}>
-                {relevant.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+            <div>
+              <label style={{fontSize:12,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Due Date</label>
+              <input type="date" value={due} onChange={e=>setDue(e.target.value)} style={{width:"100%",padding:"8px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13}} />
+            </div>
+            <div>
+              <label style={{fontSize:12,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Assign To</label>
+              <select value={rep} onChange={e=>setRep(e.target.value)} style={{width:"100%",padding:"8px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13,background:"#fff"}}>
+                {REPS.map(r=><option key={r}>{r}</option>)}
               </select>
-              <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>Subject</label>
-              <input value={subject} onChange={e => setSubject(e.target.value)} style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", marginBottom: 12, fontSize: 13 }} />
-              <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>Body</label>
-              <textarea value={body} onChange={e => setBody(e.target.value)} rows={10} style={{ width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13, resize: "vertical", lineHeight: 1.6 }} />
-              <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>Variables auto-filled: {"{{first_name}}, {{org_name}}, {{rep_name}}, {{trial_end_date}}"}</div>
-            </>
-          ) : (
-            <>
-              <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>HubSpot Sequence</label>
-              <select value={hsSeq} onChange={e => setHsSeq(e.target.value)} style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13, background: "#fff" }}>
-                <option value="">— Select a sequence —</option>
-                {segs.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-              <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 12, lineHeight: 1.6, padding: "12px", background: "#f5f7fa", borderRadius: 8 }}>
-                Enrolling will add {prospect.contact} ({prospect.email}) to the selected HubSpot sequence. Stage changes and activity will be logged to their HubSpot contact record.
-              </p>
-            </>
-          )}
+            </div>
+          </div>
+          <div>
+            <label style={{fontSize:12,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Attach Email Template (optional)</label>
+            <select value={tplId} onChange={e=>setTplId(e.target.value)} style={{width:"100%",padding:"8px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13,background:"#fff"}}>
+              <option value="">No template</option>
+              {templates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={{fontSize:12,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Task Notes {tplId?"(template pre-filled)":""}</label>
+            <textarea value={notes} onChange={e=>setNotes(e.target.value)} rows={7} style={{width:"100%",padding:"10px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13,resize:"vertical",lineHeight:1.6}} placeholder="Add notes or select a template above..." />
+          </div>
         </div>
-
-        <div style={{ padding: "12px 24px 20px", display: "flex", gap: 10, justifyContent: "flex-end" }}>
-          <button onClick={onClose} style={{ padding: "9px 18px", borderRadius: 8, border: "1px solid var(--border)", background: "transparent", fontSize: 13, color: "var(--text-secondary)" }}>Cancel</button>
-          <button onClick={handleSend} disabled={sending || sent} style={{ padding: "9px 22px", borderRadius: 8, border: "none", background: sent ? "#1D9E75" : "var(--navy)", color: "#fff", fontSize: 13, fontWeight: 500, opacity: sending ? 0.7 : 1 }}>
-            {sent ? "✓ Sent" : sending ? "Sending…" : mode === "template" ? "Send Email" : "Enroll in Sequence"}
+        <div style={{padding:"12px 24px 20px",display:"flex",gap:10,justifyContent:"flex-end"}}>
+          <button onClick={onClose} style={{padding:"9px 18px",borderRadius:8,border:"1px solid var(--border)",background:"transparent",fontSize:13,color:"var(--text-secondary)"}}>Cancel</button>
+          <button onClick={create} disabled={busy||ok} style={{padding:"9px 22px",borderRadius:8,border:"none",background:ok?"var(--teal)":"var(--navy)",color:"#fff",fontSize:13,fontWeight:500}}>
+            {ok?"Created!":busy?"Creating...":"Create Task in HubSpot"}
           </button>
         </div>
       </div>
@@ -516,216 +277,206 @@ function EmailModal({ prospect, onClose, onSent, templates }) {
   );
 }
 
-/* ── Add Prospect Modal ── */
-function AddProspectModal({ onClose, onAdd }) {
-  const [form, setForm] = useState({ org: "", contact: "", email: "", segment: "declining", rep: "Joel" });
-  function set(k, v) { setForm(p => ({ ...p, [k]: v })); }
-  function submit() {
-    if (!form.org || !form.contact) return;
-    onAdd({ ...form, id: "p" + Date.now(), stage: 1, addedDate: new Date().toISOString().split("T")[0], stageDate: new Date().toISOString().split("T")[0], trialStart: null, trialEnd: null, notes: [], activity: [{ type: "added", text: "Prospect added", date: new Date().toISOString().split("T")[0] }] });
+function AddModal({onClose,onAdd}) {
+  const [mode,setMode] = useState("search");
+  const [q,setQ] = useState("");
+  const [results,setResults] = useState([]);
+  const [busy,setBusy] = useState(false);
+  const [form,setForm] = useState({org:"",contact:"",email:"",prospectType:"non-trial",rep:"Jay",stage:1,hsContactId:null});
+  function set(k,v){setForm(f=>({...f,[k]:v}));}
+  async function search(){
+    if (!q.trim()) return;
+    setBusy(true);
+    const r = await hsSearchContacts(q);
+    setResults(r||[]);
+    setBusy(false);
+  }
+  function pick(c){
+    setForm(f=>({...f,org:c.company||"",contact:c.name||"",email:c.email||"",hsContactId:c.id}));
+    setMode("manual");
+  }
+  function submit(){
+    if (!form.org||!form.contact) return;
+    onAdd({...form,id:"p"+Date.now(),addedDate:today(),stageDate:today(),trialStart:null,trialEnd:null,notes:[],activity:[{type:"added",text:"Prospect added",date:today()}]});
     onClose();
   }
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(13,31,45,0.55)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 480, boxShadow: "0 8px 40px rgba(13,31,45,0.25)" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid var(--border)" }}>
-          <div style={{ fontWeight: 600, fontSize: 15 }}>Add Prospect</div>
-          <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 20, color: "var(--text-muted)" }}>×</button>
+    <div style={{position:"fixed",inset:0,background:"rgba(13,31,45,0.55)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:500,boxShadow:"0 8px 40px rgba(13,31,45,0.25)",animation:"fadeIn 0.15s"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"18px 24px",borderBottom:"1px solid var(--border)"}}>
+          <div style={{fontWeight:600,fontSize:15}}>Add Prospect</div>
+          <button onClick={onClose} style={{background:"none",border:"none",fontSize:22,color:"var(--text-muted)"}}>x</button>
         </div>
-        <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
-          {[["org", "Organization Name *"], ["contact", "Primary Contact *"], ["email", "Email"]].map(([k, lbl]) => (
-            <div key={k}>
-              <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>{lbl}</label>
-              <input value={form[k]} onChange={e => set(k, e.target.value)} style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13 }} />
-            </div>
+        <div style={{display:"flex",gap:8,padding:"16px 24px 0"}}>
+          {[["search","Search HubSpot"],["manual","Manual Entry"]].map(([m,lbl])=>(
+            <button key={m} onClick={()=>setMode(m)} style={{flex:1,padding:"7px 0",borderRadius:8,border:"1.5px solid "+(mode===m?"var(--teal)":"var(--border)"),background:mode===m?"#e6f5ef":"transparent",color:mode===m?"var(--teal-dim)":"var(--text-secondary)",fontWeight:500,fontSize:13}}>{lbl}</button>
           ))}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>Segment</label>
-              <select value={form.segment} onChange={e => set("segment", e.target.value)} style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13, background: "#fff" }}>
-                {SEGMENTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>Assigned Rep</label>
-              <select value={form.rep} onChange={e => set("rep", e.target.value)} style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13, background: "#fff" }}>
-                {REPS.map(r => <option key={r}>{r}</option>)}
-              </select>
-            </div>
-          </div>
         </div>
-        <div style={{ padding: "12px 24px 20px", display: "flex", gap: 10, justifyContent: "flex-end" }}>
-          <button onClick={onClose} style={{ padding: "9px 18px", borderRadius: 8, border: "1px solid var(--border)", background: "transparent", fontSize: 13, color: "var(--text-secondary)" }}>Cancel</button>
-          <button onClick={submit} disabled={!form.org || !form.contact} style={{ padding: "9px 22px", borderRadius: 8, border: "none", background: "var(--navy)", color: "#fff", fontSize: 13, fontWeight: 500 }}>Add Prospect</button>
+        <div style={{padding:"16px 24px 20px"}}>
+          {mode==="search" ? (
+            <>
+              <div style={{display:"flex",gap:8,marginBottom:12}}>
+                <input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==="Enter"&&search()} placeholder="Search by name, org, or email..." style={{flex:1,padding:"8px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13}} />
+                <button onClick={search} disabled={busy} style={{padding:"8px 16px",borderRadius:8,border:"none",background:"var(--navy)",color:"#fff",fontSize:13,fontWeight:500,minWidth:80,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
+                  {busy?<Spinner/>:"Search"}
+                </button>
+              </div>
+              {results.length>0 && (
+                <div style={{border:"1px solid var(--border)",borderRadius:10,overflow:"hidden",marginBottom:12}}>
+                  {results.map((c,i)=>(
+                    <div key={c.id} onClick={()=>pick(c)} style={{padding:"10px 14px",borderBottom:i<results.length-1?"1px solid var(--border)":"none",cursor:"pointer"}}
+                      onMouseEnter={e=>e.currentTarget.style.background="#f5f7fa"}
+                      onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+                      <div style={{fontWeight:500,fontSize:13,color:"var(--navy)"}}>{c.name}</div>
+                      <div style={{fontSize:12,color:"var(--text-secondary)"}}>{c.company} · {c.email}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {results.length===0&&q&&!busy&&<div style={{fontSize:13,color:"var(--text-muted)",textAlign:"center",padding:"12px 0"}}>No results — try manual entry</div>}
+              <div style={{fontSize:12,color:"var(--text-muted)"}}>Searches HubSpot contacts. Select a result to pre-fill.</div>
+            </>
+          ) : (
+            <div style={{display:"flex",flexDirection:"column",gap:12}}>
+              {[["org","Organization *"],["contact","Primary Contact *"],["email","Email"]].map(([k,lbl])=>(
+                <div key={k}>
+                  <label style={{fontSize:12,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>{lbl}</label>
+                  <input value={form[k]} onChange={e=>set(k,e.target.value)} style={{width:"100%",padding:"8px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13}} />
+                </div>
+              ))}
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
+                {[["Type","prospectType",PTYPES.map(t=>({v:t.id,l:t.label}))],
+                  ["Rep","rep",REPS.map(r=>({v:r,l:r}))],
+                  ["Stage","stage",STAGES.map(s=>({v:s.id,l:s.id+". "+s.label.slice(0,12)}))]
+                ].map(([lbl,k,opts])=>(
+                  <div key={k}>
+                    <label style={{fontSize:12,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>{lbl}</label>
+                    <select value={form[k]} onChange={e=>set(k,k==="stage"?parseInt(e.target.value):e.target.value)} style={{width:"100%",padding:"7px 8px",borderRadius:8,border:"1px solid var(--border)",fontSize:12,background:"#fff"}}>
+                      {opts.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}
+                    </select>
+                  </div>
+                ))}
+              </div>
+              <div style={{display:"flex",gap:10,justifyContent:"flex-end",marginTop:4}}>
+                <button onClick={onClose} style={{padding:"9px 18px",borderRadius:8,border:"1px solid var(--border)",background:"transparent",fontSize:13,color:"var(--text-secondary)"}}>Cancel</button>
+                <button onClick={submit} disabled={!form.org||!form.contact} style={{padding:"9px 22px",borderRadius:8,border:"none",background:"var(--navy)",color:"#fff",fontSize:13,fontWeight:500}}>Add Prospect</button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-/* ── Prospect Detail Panel ── */
-function ProspectPanel({ prospect, onClose, onUpdate }) {
-  const [note, setNote] = useState("");
-  const [emailOpen, setEmailOpen] = useState(false);
-  const [trialStart, setTrialStart] = useState(prospect.trialStart || "");
-  const [trialEnd, setTrialEnd] = useState(prospect.trialEnd || "");
+function Panel({prospect,templates,onClose,onUpdate}) {
+  const [note,setNote] = useState("");
+  const [taskOpen,setTaskOpen] = useState(false);
+  const [ts,setTs] = useState(prospect.trialStart||"");
+  const [te,setTe] = useState(prospect.trialEnd||"");
+  const stage = getStage(prospect.stage);
 
-  // Load notes + activity from Supabase when panel opens
-  useEffect(() => {
-    if (!prospect?.id) return;
-    Promise.all([dbLoadNotes(prospect.id), dbLoadActivity(prospect.id)]).then(([notes, activity]) => {
-      onUpdate({ ...prospect, notes, activity });
+  useEffect(()=>{
+    if (!prospect.id) return;
+    Promise.all([dbLoadNotes(prospect.id),dbLoadActivity(prospect.id)]).then(([notes,activity])=>{
+      onUpdate({...prospect,notes,activity});
     });
-  }, [prospect.id]);
+  },[prospect.id]);
 
   async function moveStage(dir) {
-    const newStage = Math.max(1, Math.min(11, prospect.stage + dir));
-    const s = getStage(newStage);
-    const today = new Date().toISOString().split("T")[0];
-    const entry = { type: "stage", text: `Moved to: ${s.label}`, date: today };
-    const updated = {
-      ...prospect, stage: newStage, stageDate: today,
-      activity: [entry, ...(prospect.activity || [])],
-    };
-    onUpdate(updated);
-    await dbUpdateProspect(updated);
-    await dbLogActivity(prospect.id, "stage", `Moved to: ${s.label}`);
-    await hsUpdateDealStage(prospect.hsDealId, s.label);
-    await hsLogActivity(prospect.email, `Pipeline stage updated to: ${s.label}`);
+    const ns = Math.max(1,Math.min(11,prospect.stage+dir));
+    const s = getStage(ns);
+    const up = {...prospect,stage:ns,stageDate:today(),activity:[{type:"stage",text:"Moved to: "+s.label,date:today()},...(prospect.activity||[])]};
+    onUpdate(up); await dbSaveProspect(up); await dbLog(prospect.id,"stage","Moved to: "+s.label); await hsUpdateDeal(prospect.hsDealId,s.label);
   }
-
   async function addNote() {
     if (!note.trim()) return;
-    const today = new Date().toISOString().split("T")[0];
-    const updated = {
-      ...prospect,
-      notes: [...(prospect.notes || []), note],
-      activity: [{ type: "note", text: note, date: today }, ...(prospect.activity || [])],
-    };
-    onUpdate(updated);
-    setNote("");
-    await dbAddNote(prospect.id, note);
-    await dbLogActivity(prospect.id, "note", note);
+    const up = {...prospect,notes:[...(prospect.notes||[]),note],activity:[{type:"note",text:note,date:today()},...(prospect.activity||[])]};
+    onUpdate(up); setNote(""); await dbAddNote(prospect.id,note); await dbLog(prospect.id,"note",note);
   }
-
-  async function saveTrialDates() {
-    const today = new Date().toISOString().split("T")[0];
-    const updated = {
-      ...prospect, trialStart, trialEnd,
-      activity: [{ type: "trial", text: `Trial dates set: ${trialStart} → ${trialEnd}`, date: today }, ...(prospect.activity || [])],
-    };
-    onUpdate(updated);
-    await dbUpdateProspect(updated);
-    await dbLogActivity(prospect.id, "trial", `Trial dates set: ${trialStart} → ${trialEnd}`);
+  async function saveDates() {
+    const up = {...prospect,trialStart:ts,trialEnd:te,activity:[{type:"trial",text:"Trial: "+ts+" to "+te,date:today()},...(prospect.activity||[])]};
+    onUpdate(up); await dbSaveProspect(up); await dbLog(prospect.id,"trial","Trial dates set: "+ts+" to "+te);
   }
+  function taskDone(msg) { onUpdate({...prospect,activity:[{type:"hs",text:msg,date:today()},...(prospect.activity||[])]}); }
 
-  async function handleEmailSent(msg, meta = null) {
-    const today = new Date().toISOString().split("T")[0];
-    const updated = {
-      ...prospect,
-      activity: [{ type: "email", text: msg, date: today }, ...(prospect.activity || [])],
-    };
-    onUpdate(updated);
-    await dbLogActivity(prospect.id, "email", msg, meta);
-    await hsLogActivity(prospect.email, msg);
-  }
-
-  const stage = getStage(prospect.stage);
+  const IC = {stage:"->",email:"@",note:"~",added:"+",hs:"!",trial:"O"};
+  const CC = {stage:"#1D9E75",email:"#185FA5",note:"#d4a843",added:"#8ba1b3",hs:"#e8604c",trial:"#2dd4b8"};
 
   return (
     <>
-      {emailOpen && <EmailModal prospect={prospect} onClose={() => setEmailOpen(false)} onSent={handleEmailSent} templates={prospect._templates || []} />}
-      <div style={{ position: "fixed", inset: 0, background: "rgba(13,31,45,0.45)", zIndex: 900, display: "flex", justifyContent: "flex-end" }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-        <div style={{ width: "100%", maxWidth: 500, background: "#fff", height: "100%", overflowY: "auto", boxShadow: "-4px 0 30px rgba(13,31,45,0.15)" }}>
-          {/* Header */}
-          <div style={{ background: "var(--navy)", padding: "20px 24px", position: "sticky", top: 0, zIndex: 10 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-              <div>
-                <div style={{ fontSize: 16, fontWeight: 600, color: "#fff", lineHeight: 1.3 }}>{prospect.org}</div>
-                <div style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", marginTop: 4 }}>{prospect.contact} — {prospect.email}</div>
+      {taskOpen && <TaskModal prospect={prospect} templates={templates} onClose={()=>setTaskOpen(false)} onDone={taskDone} />}
+      <div style={{position:"fixed",inset:0,background:"rgba(13,31,45,0.45)",zIndex:900,display:"flex",justifyContent:"flex-end"}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+        <div style={{width:"100%",maxWidth:500,background:"#fff",height:"100%",overflowY:"auto",boxShadow:"-4px 0 30px rgba(13,31,45,0.15)",animation:"fadeIn 0.15s"}}>
+          <div style={{background:"var(--navy)",padding:"20px 24px",position:"sticky",top:0,zIndex:10}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:16,fontWeight:600,color:"#fff",lineHeight:1.3}}>{prospect.org}</div>
+                <div style={{fontSize:12,color:"rgba(255,255,255,0.6)",marginTop:3}}>{prospect.contact} · {prospect.email}</div>
               </div>
-              <button onClick={onClose} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", fontSize: 22, lineHeight: 1, marginLeft: 12 }}>×</button>
+              <button onClick={onClose} style={{background:"none",border:"none",color:"rgba(255,255,255,0.6)",fontSize:22,lineHeight:1,marginLeft:12}}>x</button>
             </div>
-            <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-              <SegBadge seg={prospect.segment} />
-              <span style={{ background: "rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.8)", fontSize: 11, padding: "2px 8px", borderRadius: 20, fontFamily: "var(--mono)" }}>Rep: {prospect.rep}</span>
+            <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap",alignItems:"center"}}>
+              <TypeBadge type={prospect.prospectType} />
+              <span style={{background:"rgba(255,255,255,0.12)",color:"rgba(255,255,255,0.8)",fontSize:11,padding:"2px 8px",borderRadius:20,fontFamily:"var(--mono)"}}>Rep: {prospect.rep}</span>
               {prospect.trialEnd && <TrialCountdown endDate={prospect.trialEnd} />}
             </div>
           </div>
-
-          <div style={{ padding: 24 }}>
-            {/* Stage Controls */}
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 11, fontWeight: 500, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Pipeline Stage</div>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <button onClick={() => moveStage(-1)} disabled={prospect.stage === 1} style={{ width: 32, height: 32, borderRadius: 8, border: "1px solid var(--border)", background: "transparent", fontSize: 16, color: "var(--text-secondary)", display: "flex", alignItems: "center", justifyContent: "center" }}>←</button>
-                <div style={{ flex: 1, textAlign: "center" }}>
+          <div style={{padding:24}}>
+            <div style={{marginBottom:20}}>
+              <div style={{fontSize:11,fontWeight:500,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>Pipeline Stage</div>
+              <div style={{display:"flex",alignItems:"center",gap:10}}>
+                <button onClick={()=>moveStage(-1)} disabled={prospect.stage===1} style={{width:32,height:32,borderRadius:8,border:"1px solid var(--border)",background:"transparent",fontSize:16,color:"var(--text-secondary)",display:"flex",alignItems:"center",justifyContent:"center"}}>{"<"}</button>
+                <div style={{flex:1,textAlign:"center"}}>
                   <StagePill stageId={prospect.stage} />
-                  <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}><DaysBadge date={prospect.stageDate} label="in stage" /></div>
+                  <div style={{marginTop:5}}><DaysBadge date={prospect.stageDate} /></div>
                 </div>
-                <button onClick={() => moveStage(1)} disabled={prospect.stage === 11} style={{ width: 32, height: 32, borderRadius: 8, border: "1px solid var(--border)", background: "transparent", fontSize: 16, color: "var(--text-secondary)", display: "flex", alignItems: "center", justifyContent: "center" }}>→</button>
+                <button onClick={()=>moveStage(1)} disabled={prospect.stage===11} style={{width:32,height:32,borderRadius:8,border:"1px solid var(--border)",background:"transparent",fontSize:16,color:"var(--text-secondary)",display:"flex",alignItems:"center",justifyContent:"center"}}>{">"}</button>
               </div>
-              {/* Stage Progress Bar */}
-              <div style={{ marginTop: 12, height: 4, background: "var(--border)", borderRadius: 4, overflow: "hidden" }}>
-                <div style={{ width: `${((prospect.stage - 1) / 10) * 100}%`, height: "100%", background: stage?.color || "var(--teal)", borderRadius: 4, transition: "width 0.3s" }} />
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4 }}>
-                <span style={{ fontSize: 10, color: "var(--text-muted)", fontFamily: "var(--mono)" }}>Stage 1</span>
-                <span style={{ fontSize: 10, color: "var(--text-muted)", fontFamily: "var(--mono)" }}>Stage {prospect.stage} of 11</span>
+              <div style={{marginTop:10,height:4,background:"var(--border)",borderRadius:4,overflow:"hidden"}}>
+                <div style={{width:((prospect.stage-1)/10*100)+"%",height:"100%",background:stage.color,borderRadius:4,transition:"width 0.3s"}} />
               </div>
             </div>
-
-            {/* Quick Actions */}
-            <div style={{ marginBottom: 20, display: "flex", gap: 8 }}>
-              <button onClick={() => setEmailOpen(true)} style={{ flex: 1, padding: "9px 0", borderRadius: 8, border: "1px solid var(--teal)", background: "transparent", color: "var(--teal-dim)", fontSize: 13, fontWeight: 500 }}>
-                + Email / Sequence
+            <div style={{marginBottom:20}}>
+              <button onClick={()=>setTaskOpen(true)} style={{width:"100%",padding:"10px 0",borderRadius:8,border:"1px solid var(--teal)",background:"transparent",color:"var(--teal-dim)",fontSize:13,fontWeight:500}}>
+                Create HubSpot Task
               </button>
             </div>
-
-            {/* Trial Dates (shown for stage 9) */}
-            {prospect.stage === 9 && (
-              <div style={{ marginBottom: 20, padding: 14, background: "#f0faf6", borderRadius: 10, border: "1px solid #9FE1CB" }}>
-                <div style={{ fontSize: 11, fontWeight: 500, color: "var(--teal-dim)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Trial Window</div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  {[["trialStart", "Start Date", trialStart, setTrialStart], ["trialEnd", "End Date", trialEnd, setTrialEnd]].map(([k, lbl, val, setter]) => (
-                    <div key={k}>
-                      <label style={{ fontSize: 11, color: "var(--text-secondary)", display: "block", marginBottom: 3 }}>{lbl}</label>
-                      <input type="date" value={val} onChange={e => setter(e.target.value)} style={{ width: "100%", padding: "6px 10px", borderRadius: 7, border: "1px solid #9FE1CB", fontSize: 12, background: "#fff" }} />
+            {prospect.stage===9 && (
+              <div style={{marginBottom:20,padding:14,background:"#f0faf6",borderRadius:10,border:"1px solid #9FE1CB"}}>
+                <div style={{fontSize:11,fontWeight:500,color:"var(--teal-dim)",textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:10}}>Trial Window</div>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+                  {[["Start",ts,setTs],["End",te,setTe]].map(([lbl,val,setter])=>(
+                    <div key={lbl}>
+                      <label style={{fontSize:11,color:"var(--text-secondary)",display:"block",marginBottom:3}}>{lbl} Date</label>
+                      <input type="date" value={val} onChange={e=>setter(e.target.value)} style={{width:"100%",padding:"6px 10px",borderRadius:7,border:"1px solid #9FE1CB",fontSize:12,background:"#fff"}} />
                     </div>
                   ))}
                 </div>
-                <button onClick={saveTrialDates} style={{ marginTop: 10, padding: "7px 16px", borderRadius: 7, border: "none", background: "var(--teal)", color: "#fff", fontSize: 12, fontWeight: 500 }}>Save Dates</button>
+                <button onClick={saveDates} style={{marginTop:10,padding:"7px 16px",borderRadius:7,border:"none",background:"var(--teal)",color:"#fff",fontSize:12,fontWeight:500}}>Save Dates</button>
               </div>
             )}
-
-            {/* Notes */}
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 11, fontWeight: 500, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Notes</div>
-              {prospect.notes.map((n, i) => (
-                <div key={i} style={{ padding: "8px 12px", background: "#f5f7fa", borderRadius: 8, fontSize: 13, color: "var(--text)", marginBottom: 6, lineHeight: 1.5 }}>{n}</div>
+            <div style={{marginBottom:20}}>
+              <div style={{fontSize:11,fontWeight:500,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>Notes</div>
+              {(prospect.notes||[]).map((n,i)=>(
+                <div key={i} style={{padding:"8px 12px",background:"#f5f7fa",borderRadius:8,fontSize:13,marginBottom:6,lineHeight:1.5}}>{n}</div>
               ))}
-              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                <input value={note} onChange={e => setNote(e.target.value)} onKeyDown={e => e.key === "Enter" && addNote()} placeholder="Add a note…" style={{ flex: 1, padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13 }} />
-                <button onClick={addNote} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--navy)", color: "#fff", fontSize: 13 }}>Add</button>
+              <div style={{display:"flex",gap:8,marginTop:8}}>
+                <input value={note} onChange={e=>setNote(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addNote()} placeholder="Add a note..." style={{flex:1,padding:"8px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13}} />
+                <button onClick={addNote} style={{padding:"8px 14px",borderRadius:8,border:"none",background:"var(--navy)",color:"#fff",fontSize:13}}>Add</button>
               </div>
             </div>
-
-            {/* Activity Log */}
             <div>
-              <div style={{ fontSize: 11, fontWeight: 500, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Activity Log</div>
-              {prospect.activity.map((a, i) => {
-                const icons = { stage: "→", email: "✉", note: "✎", added: "+", hs: "⚡" };
-                const colors = { stage: "#1D9E75", email: "#185FA5", note: "#d4a843", added: "#8ba1b3", hs: "#e8604c" };
-                return (
-                  <div key={i} style={{ display: "flex", gap: 10, marginBottom: 8, alignItems: "flex-start" }}>
-                    <div style={{ width: 22, height: 22, borderRadius: "50%", background: (colors[a.type] || "#8ba1b3") + "22", color: colors[a.type] || "#8ba1b3", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, flexShrink: 0, marginTop: 1 }}>{icons[a.type] || "·"}</div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.4 }}>{a.text}</div>
-                      <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 2, fontFamily: "var(--mono)" }}>{a.date}</div>
-                    </div>
+              <div style={{fontSize:11,fontWeight:500,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:10}}>Activity Log</div>
+              {(prospect.activity||[]).map((a,i)=>(
+                <div key={i} style={{display:"flex",gap:10,marginBottom:8,alignItems:"flex-start"}}>
+                  <div style={{width:22,height:22,borderRadius:"50%",background:(CC[a.type]||"#8ba1b3")+"22",color:CC[a.type]||"#8ba1b3",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,flexShrink:0,marginTop:1}}>{IC[a.type]||"."}</div>
+                  <div style={{flex:1}}>
+                    <div style={{fontSize:12,color:"var(--text)",lineHeight:1.4}}>{a.text}</div>
+                    <div style={{fontSize:10,color:"var(--text-muted)",marginTop:2,fontFamily:"var(--mono)"}}>{a.date}</div>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -734,68 +485,53 @@ function ProspectPanel({ prospect, onClose, onUpdate }) {
   );
 }
 
-/* ── Kanban Card ── */
-function KanbanCard({ prospect, onClick }) {
-  const stage = getStage(prospect.stage);
+function KanbanCard({prospect,onClick}) {
   return (
-    <div onClick={onClick} style={{ background: "#fff", borderRadius: 10, border: "1px solid var(--border)", padding: "12px 14px", cursor: "pointer", transition: "box-shadow 0.15s, transform 0.1s", marginBottom: 8 }}
-      onMouseEnter={e => { e.currentTarget.style.boxShadow = "var(--shadow-md)"; e.currentTarget.style.transform = "translateY(-1px)"; }}
-      onMouseLeave={e => { e.currentTarget.style.boxShadow = "none"; e.currentTarget.style.transform = "none"; }}>
-      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--navy)", lineHeight: 1.3, marginBottom: 5 }}>{prospect.org}</div>
-      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginBottom: 8 }}>{prospect.contact}</div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-        <SegBadge seg={prospect.segment} />
+    <div onClick={onClick} style={{background:"#fff",borderRadius:10,border:"1px solid var(--border)",padding:"12px 14px",cursor:"pointer",transition:"box-shadow 0.15s,transform 0.1s",marginBottom:8}}
+      onMouseEnter={e=>{e.currentTarget.style.boxShadow="var(--shadow-md)";e.currentTarget.style.transform="translateY(-1px)";}}
+      onMouseLeave={e=>{e.currentTarget.style.boxShadow="none";e.currentTarget.style.transform="none";}}>
+      <div style={{fontSize:13,fontWeight:600,color:"var(--navy)",lineHeight:1.3,marginBottom:4}}>{prospect.org}</div>
+      <div style={{fontSize:11,color:"var(--text-secondary)",marginBottom:8}}>{prospect.contact}</div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between"}}>
+        <TypeBadge type={prospect.prospectType} />
         <Avatar name={prospect.rep} size={20} />
       </div>
-      {prospect.trialEnd && (
-        <div style={{ marginTop: 8 }}>
-          <TrialCountdown endDate={prospect.trialEnd} />
-        </div>
-      )}
-      <div style={{ marginTop: 8, fontSize: 10, color: "var(--text-muted)", fontFamily: "var(--mono)" }}>
-        <DaysBadge date={prospect.stageDate} label="in stage" />
+      <div style={{marginTop:8,display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:4}}>
+        <DaysBadge date={prospect.stageDate} />
+        {prospect.trialEnd && <TrialCountdown endDate={prospect.trialEnd} />}
       </div>
     </div>
   );
 }
 
-/* ── Kanban Board ── */
-function KanbanView({ prospects, onSelect, filterRep, filterSeg }) {
-  const filtered = prospects.filter(p =>
-    (filterRep === "all" || p.rep === filterRep) &&
-    (filterSeg === "all" || p.segment === filterSeg)
-  );
-  const active = STAGES.filter(s => s.id !== 10 && s.id !== 11);
+function KanbanView({prospects,onSelect,filterRep,filterType}) {
+  const f = prospects.filter(p=>(filterRep==="all"||p.rep===filterRep)&&(filterType==="all"||p.prospectType===filterType));
   return (
-    <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 16, alignItems: "flex-start" }}>
-      {active.map(stage => {
-        const cards = filtered.filter(p => p.stage === stage.id);
+    <div style={{display:"flex",gap:12,overflowX:"auto",paddingBottom:16,alignItems:"flex-start"}}>
+      {STAGES.filter(s=>s.id!==10&&s.id!==11).map(stage=>{
+        const cards = f.filter(p=>p.stage===stage.id);
         return (
-          <div key={stage.id} style={{ minWidth: 220, maxWidth: 220, flexShrink: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10, padding: "0 2px" }}>
-              <div style={{ width: 10, height: 10, borderRadius: "50%", background: stage.color, flexShrink: 0 }} />
-              <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", lineHeight: 1.2, flex: 1 }}>{stage.label}</div>
-              <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--text-muted)", background: "var(--border)", padding: "1px 7px", borderRadius: 20 }}>{cards.length}</div>
+          <div key={stage.id} style={{minWidth:210,maxWidth:210,flexShrink:0}}>
+            <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:10}}>
+              <div style={{width:8,height:8,borderRadius:"50%",background:stage.color,flexShrink:0}} />
+              <div style={{fontSize:11,fontWeight:600,color:"var(--text-secondary)",lineHeight:1.2,flex:1}}>{stage.label}</div>
+              <div style={{fontSize:11,fontFamily:"var(--mono)",color:"var(--text-muted)",background:"var(--border)",padding:"1px 7px",borderRadius:20}}>{cards.length}</div>
             </div>
-            <div style={{ minHeight: 60 }}>
-              {cards.map(p => <KanbanCard key={p.id} prospect={p} onClick={() => onSelect(p)} />)}
-            </div>
+            <div style={{minHeight:40}}>{cards.map(p=><KanbanCard key={p.id} prospect={p} onClick={()=>onSelect(p)} />)}</div>
           </div>
         );
       })}
-      {/* Won + Lost */}
-      {[10, 11].map(stId => {
-        const stage = getStage(stId);
-        const cards = filtered.filter(p => p.stage === stId);
-        if (cards.length === 0) return null;
+      {[10,11].map(sid=>{
+        const stage=getStage(sid); const cards=f.filter(p=>p.stage===sid);
+        if (!cards.length) return null;
         return (
-          <div key={stId} style={{ minWidth: 220, maxWidth: 220, flexShrink: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
-              <div style={{ width: 10, height: 10, borderRadius: "50%", background: stage.color }} />
-              <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)" }}>{stage.label}</div>
-              <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--text-muted)", background: "var(--border)", padding: "1px 7px", borderRadius: 20 }}>{cards.length}</div>
+          <div key={sid} style={{minWidth:210,maxWidth:210,flexShrink:0}}>
+            <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:10}}>
+              <div style={{width:8,height:8,borderRadius:"50%",background:stage.color}} />
+              <div style={{fontSize:11,fontWeight:600,color:"var(--text-secondary)"}}>{stage.label}</div>
+              <div style={{fontSize:11,fontFamily:"var(--mono)",color:"var(--text-muted)",background:"var(--border)",padding:"1px 7px",borderRadius:20}}>{cards.length}</div>
             </div>
-            {cards.map(p => <KanbanCard key={p.id} prospect={p} onClick={() => onSelect(p)} />)}
+            {cards.map(p=><KanbanCard key={p.id} prospect={p} onClick={()=>onSelect(p)} />)}
           </div>
         );
       })}
@@ -803,35 +539,30 @@ function KanbanView({ prospects, onSelect, filterRep, filterSeg }) {
   );
 }
 
-/* ── List View ── */
-function ListView({ prospects, onSelect, filterRep, filterSeg }) {
-  const filtered = prospects.filter(p =>
-    (filterRep === "all" || p.rep === filterRep) &&
-    (filterSeg === "all" || p.segment === filterSeg)
-  ).sort((a, b) => a.stage - b.stage);
-
+function ListView({prospects,onSelect,filterRep,filterType}) {
+  const f = prospects.filter(p=>(filterRep==="all"||p.rep===filterRep)&&(filterType==="all"||p.prospectType===filterType)).sort((a,b)=>a.stage-b.stage);
   return (
-    <div style={{ background: "#fff", borderRadius: 12, border: "1px solid var(--border)", overflow: "hidden" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+    <div style={{background:"#fff",borderRadius:12,border:"1px solid var(--border)",overflow:"hidden"}}>
+      <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
         <thead>
-          <tr style={{ background: "#f5f7fa", borderBottom: "1px solid var(--border)" }}>
-            {["Organization", "Contact", "Segment", "Stage", "Rep", "In Stage", "Trial"].map(h => (
-              <th key={h} style={{ padding: "10px 14px", textAlign: "left", fontWeight: 500, fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", whiteSpace: "nowrap" }}>{h}</th>
+          <tr style={{background:"#f5f7fa",borderBottom:"1px solid var(--border)"}}>
+            {["Organization","Contact","Type","Stage","Rep","Days in Stage","Trial"].map(h=>(
+              <th key={h} style={{padding:"10px 14px",textAlign:"left",fontWeight:500,fontSize:11,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap"}}>{h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {filtered.map((p, i) => (
-            <tr key={p.id} onClick={() => onSelect(p)} style={{ borderBottom: i < filtered.length - 1 ? "1px solid var(--border)" : "none", cursor: "pointer", transition: "background 0.1s" }}
-              onMouseEnter={e => e.currentTarget.style.background = "#f9fafb"}
-              onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-              <td style={{ padding: "11px 14px", fontWeight: 500, color: "var(--navy)" }}>{p.org}</td>
-              <td style={{ padding: "11px 14px", color: "var(--text-secondary)" }}>{p.contact}</td>
-              <td style={{ padding: "11px 14px" }}><SegBadge seg={p.segment} /></td>
-              <td style={{ padding: "11px 14px" }}><StagePill stageId={p.stage} /></td>
-              <td style={{ padding: "11px 14px" }}><div style={{ display: "flex", alignItems: "center", gap: 6 }}><Avatar name={p.rep} size={22} /><span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{p.rep}</span></div></td>
-              <td style={{ padding: "11px 14px" }}><DaysBadge date={p.stageDate} label="" /></td>
-              <td style={{ padding: "11px 14px" }}>{p.trialEnd ? <TrialCountdown endDate={p.trialEnd} /> : <span style={{ color: "var(--text-muted)", fontSize: 11 }}>—</span>}</td>
+          {f.map((p,i)=>(
+            <tr key={p.id} onClick={()=>onSelect(p)} style={{borderBottom:i<f.length-1?"1px solid var(--border)":"none",cursor:"pointer"}}
+              onMouseEnter={e=>e.currentTarget.style.background="#f9fafb"}
+              onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+              <td style={{padding:"11px 14px",fontWeight:500,color:"var(--navy)"}}>{p.org}</td>
+              <td style={{padding:"11px 14px",color:"var(--text-secondary)"}}>{p.contact}</td>
+              <td style={{padding:"11px 14px"}}><TypeBadge type={p.prospectType} /></td>
+              <td style={{padding:"11px 14px"}}><StagePill stageId={p.stage} /></td>
+              <td style={{padding:"11px 14px"}}><div style={{display:"flex",alignItems:"center",gap:6}}><Avatar name={p.rep} size={22}/><span style={{fontSize:12,color:"var(--text-secondary)"}}>{p.rep}</span></div></td>
+              <td style={{padding:"11px 14px"}}><DaysBadge date={p.stageDate} /></td>
+              <td style={{padding:"11px 14px"}}>{p.trialEnd?<TrialCountdown endDate={p.trialEnd}/>:<span style={{color:"var(--text-muted)",fontSize:11}}>-</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -840,294 +571,302 @@ function ListView({ prospects, onSelect, filterRep, filterSeg }) {
   );
 }
 
-/* ── Summary Stats ── */
-function Stats({ prospects }) {
-  const active = prospects.filter(p => p.stage >= 1 && p.stage <= 9).length;
-  const trials = prospects.filter(p => p.stage === 9).length;
-  const converted = prospects.filter(p => p.stage === 10).length;
-  const lost = prospects.filter(p => p.stage === 11).length;
-  const total = prospects.filter(p => p.stage <= 10).length;
-  const rate = total ? Math.round((converted / total) * 100) : 0;
-  const stats = [
-    { label: "Active Pipeline", value: active, color: "var(--navy)" },
-    { label: "Trials Active", value: trials, color: "var(--teal)" },
-    { label: "Converted", value: converted, color: "#0F6E56" },
-    { label: "Conv. Rate", value: rate + "%", color: rate >= 20 ? "#0F6E56" : "#d4a843" },
-  ];
+function StatsBar({prospects}) {
+  const active=prospects.filter(p=>p.stage>=1&&p.stage<=9).length;
+  const trials=prospects.filter(p=>p.prospectType==="trial").length;
+  const trialActive=prospects.filter(p=>p.stage===9).length;
+  const converted=prospects.filter(p=>p.stage===10).length;
+  const total=prospects.filter(p=>p.stage<=10).length;
+  const rate=total?Math.round(converted/total*100):0;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 20 }}>
-      {stats.map(s => (
-        <div key={s.label} style={{ background: "#fff", borderRadius: 10, border: "1px solid var(--border)", padding: "14px 18px" }}>
-          <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.06em" }}>{s.label}</div>
-          <div style={{ fontSize: 28, fontWeight: 600, color: s.color, marginTop: 4, fontFamily: "var(--mono)" }}>{s.value}</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12,marginBottom:20}}>
+      {[
+        {label:"Active Pipeline",value:active,color:"var(--navy)"},
+        {label:"Trial Prospects",value:trials,color:"#185FA5"},
+        {label:"Trials Active",value:trialActive,color:"var(--teal)"},
+        {label:"Conv. Rate",value:rate+"%",color:rate>=20?"#0F6E56":"#d4a843"},
+      ].map(s=>(
+        <div key={s.label} style={{background:"#fff",borderRadius:10,border:"1px solid var(--border)",padding:"14px 18px"}}>
+          <div style={{fontSize:11,color:"var(--text-muted)",fontWeight:500,textTransform:"uppercase",letterSpacing:"0.06em"}}>{s.label}</div>
+          <div style={{fontSize:28,fontWeight:600,color:s.color,marginTop:4,fontFamily:"var(--mono)"}}>{s.value}</div>
         </div>
       ))}
     </div>
   );
 }
 
-/* ══════════════════════════════════════════════
-   MAIN APP
-   ══════════════════════════════════════════════ */
-function App() {
-  const [prospects, setProspects] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [dbError, setDbError] = useState(null);
-  const [view, setView] = useState("kanban");
-  const [selected, setSelected] = useState(null);
-  const [showAdd, setShowAdd] = useState(false);
-  const [filterRep, setFilterRep] = useState("all");
-  const [filterSeg, setFilterSeg] = useState("all");
-  const [tab, setTab] = useState("pipeline");
-  const [templates, setTemplates] = useState([]);
-  const [editingTpl, setEditingTpl] = useState(null);
-  const [hsContacts, setHsContacts] = useState([]);
+function DashTab({prospects}) {
+  const total=prospects.filter(p=>p.stage<=10).length||1;
+  const converted=prospects.filter(p=>p.stage===10).length;
+  const lost=prospects.filter(p=>p.stage===11).length;
+  const buckets=[
+    {label:"Identified & Outreach",stages:[1,2],color:"#8ba1b3"},
+    {label:"Offer & Extract",stages:[3,4,5,6],color:"#2dd4b8"},
+    {label:"Analysis & Discovery",stages:[7,8],color:"#d4a843"},
+    {label:"Trial Active",stages:[9],color:"#1D9E75"},
+    {label:"Converted",stages:[10],color:"#0d5c42"},
+  ].map(b=>({...b,count:prospects.filter(p=>b.stages.includes(p.stage)).length}));
+  const maxC=Math.max(...buckets.map(b=>b.count),1);
+  const repStats=REPS.map(r=>({
+    rep:r,
+    active:prospects.filter(p=>p.rep===r&&p.stage>=1&&p.stage<=9).length,
+    converted:prospects.filter(p=>p.rep===r&&p.stage===10).length,
+    trials:prospects.filter(p=>p.rep===r&&p.stage===9).length,
+  }));
+  const expiring=prospects.filter(p=>p.stage===9&&p.trialEnd).map(p=>({...p,dL:daysUntil(p.trialEnd)})).sort((a,b)=>a.dL-b.dL);
+  const stageAvg=STAGES.slice(0,9).map(s=>{
+    const ps=prospects.filter(p=>p.stage===s.id&&p.stageDate);
+    const avg=ps.length?Math.round(ps.reduce((sum,p)=>sum+daysAgo(p.stageDate),0)/ps.length):0;
+    return {...s,avg,count:ps.length};
+  });
+  return (
+    <div style={{maxWidth:1100,margin:"0 auto"}}>
+      <h2 style={{fontSize:18,fontWeight:600,color:"var(--navy)",marginBottom:20}}>Pipeline Dashboard</h2>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:16}}>
+        <div style={{background:"#fff",borderRadius:12,border:"1px solid var(--border)",padding:24}}>
+          <div style={{fontSize:13,fontWeight:600,color:"var(--navy)",marginBottom:16}}>Pipeline Funnel</div>
+          {buckets.map((b,i)=>(
+            <div key={b.label} style={{marginBottom:10,display:"flex",alignItems:"center",gap:10}}>
+              <div style={{width:(100-i*8)+"%",transition:"width 0.4s"}}>
+                <div style={{background:b.color+"22",border:"1px solid "+b.color+"44",borderRadius:6,padding:"7px 12px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                  <span style={{fontSize:12,color:b.color,fontWeight:500}}>{b.label}</span>
+                  <span style={{fontSize:14,fontWeight:700,color:b.color,fontFamily:"var(--mono)"}}>{b.count}</span>
+                </div>
+              </div>
+              {i<buckets.length-1&&b.count>0&&<span style={{fontSize:10,color:"var(--text-muted)",fontFamily:"var(--mono)"}}>{Math.round(b.count/total*100)}%</span>}
+            </div>
+          ))}
+          <div style={{marginTop:16,paddingTop:12,borderTop:"1px solid var(--border)",display:"flex",gap:16}}>
+            <div style={{fontSize:12,color:"#0F6E56"}}>Converted: <strong>{converted}</strong></div>
+            <div style={{fontSize:12,color:"var(--text-muted)"}}>Lost: <strong>{lost}</strong></div>
+            <div style={{fontSize:12,color:"var(--navy)"}}>Win rate: <strong>{Math.round(converted/total*100)}%</strong></div>
+          </div>
+        </div>
+        <div style={{background:"#fff",borderRadius:12,border:"1px solid var(--border)",padding:24}}>
+          <div style={{fontSize:13,fontWeight:600,color:"var(--navy)",marginBottom:16}}>By Rep</div>
+          {repStats.map(r=>(
+            <div key={r.rep} style={{marginBottom:16,paddingBottom:16,borderBottom:"1px solid var(--border)"}}>
+              <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:8}}>
+                <Avatar name={r.rep} size={32} />
+                <div>
+                  <div style={{fontWeight:500,fontSize:14,color:"var(--navy)"}}>{r.rep}</div>
+                  <div style={{fontSize:11,color:"var(--text-muted)"}}>{r.active} active · {r.trials} trials · {r.converted} converted</div>
+                </div>
+              </div>
+              <div style={{height:6,background:"var(--border)",borderRadius:4,overflow:"hidden"}}>
+                <div style={{height:"100%",background:"var(--teal)",borderRadius:4,width:Math.round(r.active/total*100)+"%",transition:"width 0.4s"}} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+        <div style={{background:"#fff",borderRadius:12,border:"1px solid var(--border)",padding:24}}>
+          <div style={{fontSize:13,fontWeight:600,color:"var(--navy)",marginBottom:16}}>Trial Countdown Board</div>
+          {expiring.length===0&&<div style={{fontSize:13,color:"var(--text-muted)",textAlign:"center",padding:"20px 0"}}>No active trials with end dates</div>}
+          {expiring.map(p=>{
+            const col=p.dL<5?"#e8604c":p.dL<10?"#d4a843":"#1D9E75";
+            return (
+              <div key={p.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 0",borderBottom:"1px solid var(--border)"}}>
+                <div>
+                  <div style={{fontSize:13,fontWeight:500,color:"var(--navy)"}}>{p.org}</div>
+                  <div style={{fontSize:11,color:"var(--text-secondary)"}}>{p.contact} · {p.rep}</div>
+                </div>
+                <div style={{textAlign:"right"}}>
+                  <div style={{fontSize:16,fontWeight:700,color:col,fontFamily:"var(--mono)"}}>{p.dL<0?"EXPIRED":p.dL+"d"}</div>
+                  <div style={{fontSize:10,color:"var(--text-muted)"}}>ends {p.trialEnd}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{background:"#fff",borderRadius:12,border:"1px solid var(--border)",padding:24}}>
+          <div style={{fontSize:13,fontWeight:600,color:"var(--navy)",marginBottom:16}}>Avg Days in Stage</div>
+          {stageAvg.map(s=>(
+            <div key={s.id} style={{marginBottom:8,display:"flex",alignItems:"center",gap:10}}>
+              <div style={{width:8,height:8,borderRadius:"50%",background:s.color,flexShrink:0}} />
+              <div style={{flex:1,fontSize:12,color:"var(--text-secondary)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{s.label}</div>
+              <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
+                <div style={{width:60,height:4,background:"var(--border)",borderRadius:4,overflow:"hidden"}}>
+                  <div style={{height:"100%",background:s.avg>14?"#e8604c":s.avg>7?"#d4a843":"#1D9E75",borderRadius:4,width:Math.min(s.avg/30*100,100)+"%"}} />
+                </div>
+                <span style={{fontSize:12,fontFamily:"var(--mono)",color:"var(--text-muted)",minWidth:32,textAlign:"right"}}>{s.count>0?s.avg+"d":"--"}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
-  // ── Load on mount ──────────────────────────────────────────
-  useEffect(() => {
-    async function init() {
+function TplTab({templates,setTemplates}) {
+  const [ed,setEd] = useState(null);
+  async function save(){await dbSaveTpl(ed);const ts=await dbLoadTemplates();setTemplates(ts.length?ts:DEFAULT_TEMPLATES);setEd(null);}
+  async function del(id){await dbDelTpl(id);setTemplates(ts=>ts.filter(x=>x.id!==id));}
+  return (
+    <div style={{maxWidth:860,margin:"0 auto"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+        <div>
+          <h2 style={{fontSize:18,fontWeight:600,color:"var(--navy)"}}>Email Templates</h2>
+          <p style={{fontSize:13,color:"var(--text-secondary)",marginTop:3}}>{"Supports {{first_name}}, {{org_name}}, {{rep_name}}, {{trial_end_date}}"}</p>
+        </div>
+        <button onClick={()=>setEd({id:"new_"+Date.now(),name:"",subject:"",body:""})} style={{padding:"8px 16px",borderRadius:8,border:"none",background:"var(--navy)",color:"#fff",fontSize:13,fontWeight:500}}>+ New</button>
+      </div>
+      {ed && (
+        <div style={{background:"#fff",borderRadius:12,border:"1px solid var(--border)",padding:24,marginBottom:20}}>
+          <div style={{fontSize:14,fontWeight:600,marginBottom:16,color:"var(--navy)"}}>{String(ed.id).startsWith("new")?"New Template":"Edit Template"}</div>
+          {[["Template Name","name","input"],["Subject Line","subject","input"],["Body","body","textarea"]].map(([lbl,k,type])=>(
+            <div key={k} style={{marginBottom:12}}>
+              <label style={{fontSize:12,fontWeight:500,color:"var(--text-secondary)",display:"block",marginBottom:4}}>{lbl}</label>
+              {type==="input"
+                ? <input value={ed[k]} onChange={e=>setEd(t=>({...t,[k]:e.target.value}))} style={{width:"100%",padding:"8px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13}} />
+                : <textarea value={ed[k]} onChange={e=>setEd(t=>({...t,[k]:e.target.value}))} rows={7} style={{width:"100%",padding:"10px 12px",borderRadius:8,border:"1px solid var(--border)",fontSize:13,resize:"vertical",lineHeight:1.6}} />
+              }
+            </div>
+          ))}
+          <div style={{display:"flex",gap:10}}>
+            <button onClick={save} style={{padding:"8px 18px",borderRadius:8,border:"none",background:"var(--navy)",color:"#fff",fontSize:13,fontWeight:500}}>Save</button>
+            <button onClick={()=>setEd(null)} style={{padding:"8px 18px",borderRadius:8,border:"1px solid var(--border)",background:"transparent",fontSize:13,color:"var(--text-secondary)"}}>Cancel</button>
+          </div>
+        </div>
+      )}
+      <div style={{display:"flex",flexDirection:"column",gap:10}}>
+        {templates.map(t=>(
+          <div key={t.id} style={{background:"#fff",borderRadius:10,border:"1px solid var(--border)",padding:"14px 18px",display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+            <div>
+              <div style={{fontWeight:500,fontSize:14,color:"var(--navy)",marginBottom:3}}>{t.name}</div>
+              <div style={{fontSize:11,color:"var(--text-muted)",fontFamily:"var(--mono)"}}>{(t.subject||"").slice(0,70)}{(t.subject||"").length>70?"...":""}</div>
+            </div>
+            <div style={{display:"flex",gap:8,flexShrink:0,marginLeft:12}}>
+              <button onClick={()=>setEd({...t})} style={{padding:"6px 14px",borderRadius:7,border:"1px solid var(--border)",background:"transparent",fontSize:12,color:"var(--text-secondary)"}}>Edit</button>
+              <button onClick={()=>del(t.id)} style={{padding:"6px 14px",borderRadius:7,border:"1px solid #f0c9c4",background:"#fde8e5",fontSize:12,color:"#993C1D"}}>Delete</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [prospects,setProspects]   = useState([]);
+  const [templates,setTemplates]   = useState(DEFAULT_TEMPLATES);
+  const [loading,setLoading]       = useState(true);
+  const [selected,setSelected]     = useState(null);
+  const [showAdd,setShowAdd]       = useState(false);
+  const [view,setView]             = useState("kanban");
+  const [tab,setTab]               = useState("pipeline");
+  const [filterRep,setFilterRep]   = useState("all");
+  const [filterType,setFilterType] = useState("all");
+
+  useEffect(()=>{
+    (async()=>{
       setLoading(true);
-      const connected = await initSupabase();
-      if (connected) {
-        const [ps, ts] = await Promise.all([dbLoadProspects(), dbLoadTemplates()]);
+      const ok = await initSupabase();
+      if (ok) {
+        const [ps,ts] = await Promise.all([dbLoadProspects(),dbLoadTemplates()]);
         setProspects(ps);
-        setTemplates(ts.length ? ts : EMAIL_TEMPLATES);
-      } else {
-        // Demo mode — no Supabase credentials yet
-        setTemplates(EMAIL_TEMPLATES);
+        if (ts.length) setTemplates(ts);
       }
       setLoading(false);
-    }
-    init();
-  }, []);
+    })();
+  },[]);
 
-  // ── Realtime subscription — refresh pipeline on any change ─
-  useEffect(() => {
+  useEffect(()=>{
     if (!sb) return;
-    const channel = sb.channel("prospects-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "prospects" }, async () => {
-        const ps = await dbLoadProspects();
-        setProspects(ps);
-      })
-      .subscribe();
-    return () => sb.removeChannel(channel);
-  }, []);
+    const ch = sb.channel("rt").on("postgres_changes",{event:"*",schema:"public",table:"prospects"},async()=>{
+      setProspects(await dbLoadProspects());
+    }).subscribe();
+    return ()=>sb.removeChannel(ch);
+  },[]);
 
-  // ── Update prospect (DB + local state) ────────────────────
-  async function updateProspect(updated) {
-    setProspects(ps => ps.map(p => p.id === updated.id ? updated : p));
-    setSelected(updated);
-    await dbUpdateProspect(updated);
+  async function updateProspect(up) {
+    setProspects(ps=>ps.map(p=>p.id===up.id?up:p));
+    setSelected(up);
+    await dbSaveProspect(up);
   }
-
-  // ── Add prospect (DB + local state) ───────────────────────
   async function addProspect(p) {
     const saved = await dbAddProspect(p);
-    if (saved) {
-      setProspects(ps => [saved, ...ps]);
-    }
+    setProspects(ps=>[saved||p,...ps]);
   }
 
-  const headerH = 60;
+  const NAV=[["pipeline","Pipeline"],["dashboard","Dashboard"],["templates","Templates"],["settings","Settings"]];
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      {/* ── Top Nav ── */}
-      <header style={{ background: "var(--navy)", height: headerH, display: "flex", alignItems: "center", padding: "0 24px", gap: 20, flexShrink: 0, position: "sticky", top: 0, zIndex: 500 }}>
-        {/* Logo */}
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginRight: 12 }}>
-          <div style={{ width: 30, height: 30, background: "var(--teal)", borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 12L8 4L14 12" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M5 12L8 8L11 12" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.6"/></svg>
+    <div style={{minHeight:"100vh",display:"flex",flexDirection:"column"}}>
+      <header style={{background:"var(--navy)",height:60,display:"flex",alignItems:"center",padding:"0 24px",gap:20,flexShrink:0,position:"sticky",top:0,zIndex:500}}>
+        <div style={{display:"flex",alignItems:"center",gap:10,marginRight:8}}>
+          <div style={{width:30,height:30,background:"var(--teal)",borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center"}}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M2 12L8 4L14 12" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              <path d="M5 12L8 8L11 12" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.6"/>
+            </svg>
           </div>
-          <span style={{ color: "#fff", fontWeight: 600, fontSize: 15, letterSpacing: "-0.01em" }}>RaiseTell</span>
-          <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 13 }}>/ Trials</span>
+          <span style={{color:"#fff",fontWeight:600,fontSize:15,letterSpacing:"-0.01em"}}>RaiseTell</span>
+          <span style={{color:"rgba(255,255,255,0.35)",fontSize:13}}>/Trials</span>
         </div>
-
-        {/* Nav Tabs */}
-        {[["pipeline", "Pipeline"], ["templates", "Email Templates"], ["settings", "Settings"]].map(([id, lbl]) => (
-          <button key={id} onClick={() => setTab(id)} style={{ background: "none", border: "none", color: tab === id ? "#fff" : "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: tab === id ? 500 : 400, padding: "4px 2px", borderBottom: tab === id ? "2px solid var(--teal)" : "2px solid transparent", transition: "all 0.15s" }}>{lbl}</button>
+        {NAV.map(([id,lbl])=>(
+          <button key={id} onClick={()=>setTab(id)} style={{background:"none",border:"none",color:tab===id?"#fff":"rgba(255,255,255,0.5)",fontSize:13,fontWeight:tab===id?500:400,padding:"4px 2px",borderBottom:tab===id?"2px solid var(--teal)":"2px solid transparent",transition:"all 0.15s"}}>{lbl}</button>
         ))}
-
-        <div style={{ flex: 1 }} />
-
-        {tab === "pipeline" && (
+        <div style={{flex:1}} />
+        {tab==="pipeline" && (
           <>
-            {/* Filters */}
-            <select value={filterRep} onChange={e => setFilterRep(e.target.value)} style={{ padding: "5px 10px", borderRadius: 7, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.08)", color: "#fff", fontSize: 12 }}>
+            <select value={filterRep} onChange={e=>setFilterRep(e.target.value)} style={{padding:"5px 10px",borderRadius:7,border:"1px solid rgba(255,255,255,0.15)",background:"rgba(255,255,255,0.08)",color:"#fff",fontSize:12}}>
               <option value="all">All Reps</option>
-              {REPS.map(r => <option key={r} style={{ color: "#000" }}>{r}</option>)}
+              {REPS.map(r=><option key={r} style={{color:"#000"}}>{r}</option>)}
             </select>
-            <select value={filterSeg} onChange={e => setFilterSeg(e.target.value)} style={{ padding: "5px 10px", borderRadius: 7, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.08)", color: "#fff", fontSize: 12 }}>
-              <option value="all">All Segments</option>
-              {SEGMENTS.map(s => <option key={s.id} value={s.id} style={{ color: "#000" }}>{s.label}</option>)}
+            <select value={filterType} onChange={e=>setFilterType(e.target.value)} style={{padding:"5px 10px",borderRadius:7,border:"1px solid rgba(255,255,255,0.15)",background:"rgba(255,255,255,0.08)",color:"#fff",fontSize:12}}>
+              <option value="all">All Types</option>
+              {PTYPES.map(t=><option key={t.id} value={t.id} style={{color:"#000"}}>{t.label}</option>)}
             </select>
-
-            {/* View Toggle */}
-            <div style={{ display: "flex", background: "rgba(255,255,255,0.08)", borderRadius: 7, padding: 2 }}>
-              {[["kanban", "⊞"], ["list", "☰"]].map(([v, icon]) => (
-                <button key={v} onClick={() => setView(v)} style={{ padding: "4px 10px", borderRadius: 5, border: "none", background: view === v ? "rgba(255,255,255,0.18)" : "transparent", color: view === v ? "#fff" : "rgba(255,255,255,0.5)", fontSize: 14, transition: "all 0.15s" }}>{icon}</button>
+            <div style={{display:"flex",background:"rgba(255,255,255,0.08)",borderRadius:7,padding:2}}>
+              {[["kanban","#"],["list","="]].map(([v,icon])=>(
+                <button key={v} onClick={()=>setView(v)} style={{padding:"4px 10px",borderRadius:5,border:"none",background:view===v?"rgba(255,255,255,0.18)":"transparent",color:view===v?"#fff":"rgba(255,255,255,0.5)",fontSize:14,transition:"all 0.15s"}}>{icon}</button>
               ))}
             </div>
-
-            <button onClick={() => setShowAdd(true)} style={{ padding: "7px 16px", borderRadius: 8, border: "none", background: "var(--teal)", color: "#fff", fontSize: 13, fontWeight: 500 }}>+ Add Prospect</button>
+            <button onClick={()=>setShowAdd(true)} style={{padding:"7px 16px",borderRadius:8,border:"none",background:"var(--teal)",color:"#fff",fontSize:13,fontWeight:500}}>+ Add Prospect</button>
           </>
         )}
       </header>
-
-      {/* ── Main Content ── */}
-      <main style={{ flex: 1, padding: "24px", maxWidth: tab === "kanban" ? "none" : 1200, width: "100%", margin: "0 auto" }}>
+      <main style={{flex:1,padding:"24px",width:"100%",margin:"0 auto"}}>
         {loading && (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 200, gap: 12 }}>
-            <div style={{ width: 20, height: 20, border: "2px solid var(--teal)", borderTopColor: "transparent", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>Loading pipeline from Supabase…</span>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:200,gap:12}}>
+            <Spinner />
+            <span style={{color:"var(--text-muted)",fontSize:14}}>Loading pipeline...</span>
           </div>
         )}
-        {dbError && (
-          <div style={{ background: "#fde8e5", border: "1px solid #f0c9c4", borderRadius: 10, padding: "14px 18px", color: "#993C1D", fontSize: 13, marginBottom: 16 }}>
-            <strong>Database error:</strong> {dbError} — Check your Supabase URL and key in Settings.
-          </div>
-        )}
-        <>
-
-        {/* PIPELINE TAB */}
-        {tab === "pipeline" && (
+        {!loading && tab==="pipeline" && (
           <>
-            <Stats prospects={prospects} />
-            {view === "kanban"
-              ? <KanbanView prospects={prospects} onSelect={setSelected} filterRep={filterRep} filterSeg={filterSeg} />
-              : <ListView prospects={prospects} onSelect={setSelected} filterRep={filterRep} filterSeg={filterSeg} />
+            <StatsBar prospects={prospects} />
+            {view==="kanban"
+              ? <KanbanView prospects={prospects} onSelect={setSelected} filterRep={filterRep} filterType={filterType} />
+              : <ListView prospects={prospects} onSelect={setSelected} filterRep={filterRep} filterType={filterType} />
             }
           </>
         )}
-
-        {/* EMAIL TEMPLATES TAB */}
-        {tab === "templates" && (
-          <div style={{ maxWidth: 860, margin: "0 auto" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-              <div>
-                <h2 style={{ fontSize: 18, fontWeight: 600, color: "var(--navy)" }}>Email Templates</h2>
-                <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 3 }}>Templates auto-fill variables: {"{{first_name}}, {{org_name}}, {{rep_name}}, {{trial_end_date}}"}</p>
-              </div>
-              <button onClick={() => setEditingTpl({ id: "new_" + Date.now(), name: "", segment: "all", subject: "", body: "" })} style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: "var(--navy)", color: "#fff", fontSize: 13, fontWeight: 500 }}>+ New Template</button>
+        {!loading && tab==="dashboard" && <DashTab prospects={prospects} />}
+        {!loading && tab==="templates" && <TplTab templates={templates} setTemplates={setTemplates} />}
+        {!loading && tab==="settings" && (
+          <div style={{maxWidth:640,margin:"0 auto"}}>
+            <h2 style={{fontSize:18,fontWeight:600,color:"var(--navy)",marginBottom:20}}>Settings</h2>
+            <div style={{background:"#f0faf6",borderRadius:10,border:"1px solid #9FE1CB",padding:"14px 18px",fontSize:13,color:"#0F6E56",lineHeight:1.7}}>
+              <strong>Credentials are managed via Netlify Environment Variables.</strong> Nothing sensitive is stored in this file or in GitHub. Set SUPABASE_URL, SUPABASE_KEY, HS_PORTAL_ID, and HS_PRIVATE_APP_TOKEN in Netlify under Site Settings / Environment Variables.
             </div>
-
-            {editingTpl && (
-              <div style={{ background: "#fff", borderRadius: 12, border: "1px solid var(--border)", padding: 24, marginBottom: 20 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 16, color: "var(--navy)" }}>{editingTpl.id.startsWith("new") ? "New Template" : "Edit Template"}</div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
-                  <div>
-                    <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>Template Name</label>
-                    <input value={editingTpl.name} onChange={e => setEditingTpl(t => ({ ...t, name: e.target.value }))} style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13 }} />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>Segment</label>
-                    <select value={editingTpl.segment} onChange={e => setEditingTpl(t => ({ ...t, segment: e.target.value }))} style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13, background: "#fff" }}>
-                      <option value="all">All Segments</option>
-                      {SEGMENTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-                    </select>
-                  </div>
-                </div>
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>Subject Line</label>
-                  <input value={editingTpl.subject} onChange={e => setEditingTpl(t => ({ ...t, subject: e.target.value }))} style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13 }} />
-                </div>
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>Body</label>
-                  <textarea value={editingTpl.body} onChange={e => setEditingTpl(t => ({ ...t, body: e.target.value }))} rows={8} style={{ width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13, resize: "vertical", lineHeight: 1.6 }} />
-                </div>
-                <div style={{ display: "flex", gap: 10 }}>
-                  <button onClick={async () => { await dbSaveTemplate(editingTpl); const ts = await dbLoadTemplates(); setTemplates(ts); setEditingTpl(null); }} style={{ padding: "8px 18px", borderRadius: 8, border: "none", background: "var(--navy)", color: "#fff", fontSize: 13, fontWeight: 500 }}>Save Template</button>
-                  <button onClick={() => setEditingTpl(null)} style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid var(--border)", background: "transparent", fontSize: 13, color: "var(--text-secondary)" }}>Cancel</button>
-                </div>
-              </div>
-            )}
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {templates.map(t => (
-                <div key={t.id} style={{ background: "#fff", borderRadius: 10, border: "1px solid var(--border)", padding: "14px 18px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                    <div>
-                      <div style={{ fontWeight: 500, fontSize: 14, color: "var(--navy)", marginBottom: 4 }}>{t.name}</div>
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        <span style={{ fontSize: 11, color: "var(--text-muted)", fontFamily: "var(--mono)" }}>Subject: {t.subject.slice(0, 60)}{t.subject.length > 60 ? "…" : ""}</span>
-                        {t.segment !== "all" && <SegBadge seg={t.segment} />}
-                        {t.segment === "all" && <span style={{ fontSize: 11, background: "#f1efe8", color: "#5F5E5A", padding: "2px 8px", borderRadius: 20 }}>All Segments</span>}
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <button onClick={() => setEditingTpl({ ...t })} style={{ padding: "6px 14px", borderRadius: 7, border: "1px solid var(--border)", background: "transparent", fontSize: 12, color: "var(--text-secondary)" }}>Edit</button>
-                      <button onClick={async () => { await dbDeleteTemplate(t.id); setTemplates(ts => ts.filter(x => x.id !== t.id)); }} style={{ padding: "6px 14px", borderRadius: 7, border: "1px solid #f0c9c4", background: "#fde8e5", fontSize: 12, color: "#993C1D" }}>Delete</button>
-                    </div>
-                  </div>
+            <div style={{background:"#fff",borderRadius:12,border:"1px solid var(--border)",padding:24,marginTop:16}}>
+              <div style={{fontWeight:600,fontSize:15,color:"var(--navy)",marginBottom:16}}>Pipeline Stages</div>
+              {STAGES.map(s=>(
+                <div key={s.id} style={{display:"flex",alignItems:"center",gap:10,marginBottom:8}}>
+                  <div style={{width:22,height:22,borderRadius:"50%",background:s.color+"22",color:s.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,fontFamily:"var(--mono)",flexShrink:0}}>{s.id}</div>
+                  <div style={{flex:1,padding:"6px 10px",borderRadius:7,border:"1px solid var(--border)",fontSize:13,color:"var(--text-secondary)",background:"#f9fafb"}}>{s.label}</div>
                 </div>
               ))}
             </div>
-
-            {/* HubSpot Sequences Section */}
-            <div style={{ marginTop: 32 }}>
-              <h3 style={{ fontSize: 15, fontWeight: 600, color: "var(--navy)", marginBottom: 12 }}>HubSpot Sequences</h3>
-              <div style={{ background: "#fff", borderRadius: 10, border: "1px solid var(--border)", overflow: "hidden" }}>
-                {HUBSPOT_SEQUENCES.map((s, i) => (
-                  <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 18px", borderBottom: i < HUBSPOT_SEQUENCES.length - 1 ? "1px solid var(--border)" : "none" }}>
-                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                      <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#e8604c" }} />
-                      <span style={{ fontSize: 13, color: "var(--text)" }}>{s.name}</span>
-                    </div>
-                    {s.segment !== "all" ? <SegBadge seg={s.segment} /> : <span style={{ fontSize: 11, background: "#f1efe8", color: "#5F5E5A", padding: "2px 8px", borderRadius: 20 }}>All Segments</span>}
-                  </div>
-                ))}
-              </div>
-              <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 10 }}>Sequences are managed in HubSpot. Connect your HubSpot private app token in Settings to enable enrollment from this dashboard.</p>
-            </div>
           </div>
         )}
-
-        {/* SETTINGS TAB */}
-        {tab === "settings" && (
-          <div style={{ maxWidth: 640, margin: "0 auto" }}>
-            <h2 style={{ fontSize: 18, fontWeight: 600, color: "var(--navy)", marginBottom: 20 }}>Settings & Integrations</h2>
-
-            {[
-              { title: "Supabase", desc: "Database for pipeline data, notes, and activity logs", fields: [["SUPABASE_URL", "Project URL", "https://xxxx.supabase.co"], ["SUPABASE_ANON_KEY", "Anon Key", "eyJ..."]] },
-              { title: "HubSpot", desc: "Sync contacts, push stage changes, trigger sequences", fields: [["HS_PORTAL_ID", "Portal ID", "12345678"], ["HS_TOKEN", "Private App Token", "pat-na1-..."]] },
-            ].map(section => (
-              <div key={section.title} style={{ background: "#fff", borderRadius: 12, border: "1px solid var(--border)", padding: 24, marginBottom: 16 }}>
-                <div style={{ fontWeight: 600, fontSize: 15, color: "var(--navy)", marginBottom: 4 }}>{section.title}</div>
-                <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 16 }}>{section.desc}</div>
-                {section.fields.map(([key, label, placeholder]) => (
-                  <div key={key} style={{ marginBottom: 12 }}>
-                    <label style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>{label}</label>
-                    <input placeholder={placeholder} style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: 13, fontFamily: "var(--mono)" }} />
-                  </div>
-                ))}
-                <button style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: "var(--navy)", color: "#fff", fontSize: 13, fontWeight: 500, marginTop: 4 }}>Save & Test Connection</button>
-              </div>
-            ))}
-
-            {/* Pipeline Stages Config */}
-            <div style={{ background: "#fff", borderRadius: 12, border: "1px solid var(--border)", padding: 24 }}>
-              <div style={{ fontWeight: 600, fontSize: 15, color: "var(--navy)", marginBottom: 4 }}>Pipeline Stages</div>
-              <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 16 }}>Customize stage names and order</div>
-              {STAGES.map(s => (
-                <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-                  <div style={{ width: 22, height: 22, borderRadius: "50%", background: s.color + "22", color: s.color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 600, fontFamily: "var(--mono)", flexShrink: 0 }}>{s.id}</div>
-                  <input defaultValue={s.label} style={{ flex: 1, padding: "6px 10px", borderRadius: 7, border: "1px solid var(--border)", fontSize: 13 }} />
-                </div>
-              ))}
-              <button style={{ marginTop: 8, padding: "8px 16px", borderRadius: 8, border: "none", background: "var(--navy)", color: "#fff", fontSize: 13, fontWeight: 500 }}>Save Stage Names</button>
-            </div>
-
-            <div style={{ marginTop: 16, padding: "14px 18px", background: "#f0faf6", borderRadius: 10, border: "1px solid #9FE1CB", fontSize: 13, color: "#0F6E56", lineHeight: 1.6 }}>
-              <strong>Deploy to Netlify:</strong> Push this file to a GitHub repo and connect it to Netlify for automatic deploys. Set environment variables (Supabase URL/Key, HubSpot token) in Netlify's dashboard under Site Settings → Environment Variables.
-            </div>
-          </div>
-        )}
-        </>
       </main>
-
-      {/* Modals */}
-      {showAdd && <AddProspectModal onClose={() => setShowAdd(false)} onAdd={addProspect} />}
-      {selected && <ProspectPanel prospect={{...selected, _templates: templates}} onClose={() => setSelected(null)} onUpdate={updateProspect} />}
+      {showAdd && <AddModal onClose={()=>setShowAdd(false)} onAdd={addProspect} />}
+      {selected && <Panel prospect={selected} templates={templates} onClose={()=>setSelected(null)} onUpdate={updateProspect} />}
     </div>
   );
 }
