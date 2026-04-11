@@ -77,11 +77,17 @@ const DEFAULT_TEMPLATES = [
 let sb = null;
 async function initSupabase() {
   try {
-    const res = await fetch("/api/env");
-    if (!res.ok) throw new Error("no /api/env");
-    const cfg = await res.json();
-    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_KEY) return false;
-    sb = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
+    // Read credentials injected as meta tags by Netlify build
+    const urlMeta = document.querySelector('meta[name="sb-url"]');
+    const keyMeta = document.querySelector('meta[name="sb-key"]');
+    const url = urlMeta && urlMeta.getAttribute("content");
+    const key = keyMeta && keyMeta.getAttribute("content");
+    if (!url || !key || url === "SUPABASE_URL" || key === "SUPABASE_KEY") {
+      console.warn("[RaiseTell] Demo mode: Supabase meta tags not set");
+      return false;
+    }
+    sb = supabase.createClient(url, key);
+    console.log("[RaiseTell] Supabase connected");
     return true;
   } catch(e) { console.warn("[RaiseTell] Demo mode:", e.message); return false; }
 }
