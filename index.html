@@ -954,7 +954,7 @@ function App() {
             <strong>Database error:</strong> {dbError} — Check your Supabase URL and key in Settings.
           </div>
         )}
-        {!loading && (
+        {!loading && (<>
 
         {/* PIPELINE TAB */}
         {tab === "pipeline" && (
@@ -1091,7 +1091,7 @@ function App() {
         )}
       </main>
 
-        )}
+        </>)}
       {/* Modals */}
       {showAdd && <AddProspectModal onClose={() => setShowAdd(false)} onAdd={addProspect} />}
       {selected && <ProspectPanel prospect={{...selected, _templates: templates}} onClose={() => setSelected(null)} onUpdate={updateProspect} />}
